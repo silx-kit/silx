@@ -283,10 +283,50 @@ class _PickableContainer(Container):
         """
         # Goes through children from front to back and return first picked one.
         for child in reversed(self.get_children()):
-            picked, info = child.contains(mouseevent)
+            if isinstance(child, PathCollection):
+                picked, info = self._markersContain(child, mouseevent)
+            else:
+                picked, info = child.contains(mouseevent)
             if picked:
                 return picked, info
         return False, {}
+
+    def _markersContain(self, markers, mouseevent):
+        """Same as PathCollection.contains, which tests each marker and is
+        slow for many markers: only the markers around the mouse are tested.
+        """
+        paths = markers.get_paths()
+        transforms = markers.get_transforms()
+        if len(paths) != 1 or len(transforms) != 1 or markers.have_units():
+            return markers.contains(mouseevent)
+        if not markers.get_visible():
+            return False, {}
+
+        offsets = markers.get_offsets()
+        centers = markers.get_offset_transform().transform(offsets)
+        # Marker size in pixels, with the pick radius around it,
+        # which goes further at sharp corners
+        vertices = paths[0].vertices @ transforms[0][:2, :2].T
+        reach = numpy.abs(vertices).max() + 5 * markers.get_pickradius() + 1
+        around = numpy.flatnonzero(
+            (numpy.abs(centers[:, 0] - mouseevent.x) <= reach)
+            & (numpy.abs(centers[:, 1] - mouseevent.y) <= reach)
+        )
+        if len(around) == 0:
+            return False, {}
+
+        aroundMarkers = PathCollection(
+            paths,
+            offsets=offsets[around],
+            offset_transform=markers.get_offset_transform(),
+            pickradius=markers.get_pickradius(),
+        )
+        aroundMarkers.set_transform(markers.get_transform())
+        aroundMarkers.set_sizes(markers.get_sizes(), markers.figure.dpi)
+        picked, info = aroundMarkers.contains(mouseevent)
+        if not picked:
+            return False, {}
+        return True, {"ind": around[info["ind"]]}
 
 
 class _TextWithOffset(Text):

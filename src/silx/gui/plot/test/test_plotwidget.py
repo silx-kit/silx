@@ -2240,3 +2240,61 @@ def test_data_range_ignores_added_hidden_item(qapp: qt.QApplication) -> None:
     assert plot.getDataRange().x == (0, 1)
     plot.setAttribute(qt.Qt.WA_DeleteOnClose)
     plot.close()
+
+
+@pytest.mark.parametrize("symbol", ("o", "s", "+", "x", "d"))
+@pytest.mark.parametrize("symbolSize", (1, 6, 20))
+@pytest.mark.parametrize("scale", ("linear", "log"))
+def testMatplotlibScatterPicking(qapp, qWidgetFactory, symbol, symbolSize, scale):
+    """Test optimized scatter picking with matplotlib backend gives same result as matplotlib"""
+    from matplotlib.backend_bases import MouseEvent
+    from matplotlib.collections import PathCollection
+
+    plotWidget = qWidgetFactory(PlotWidget, backend="mpl")
+    rng = numpy.random.default_rng(seed=0)
+    x = rng.uniform(-1, 10, 5000)
+    y = rng.uniform(-1, 10, 5000)
+    x[10] = numpy.nan  # Include non-finite values
+    y[20] = numpy.inf
+    scatter = plotWidget.addScatter(x, y, value=x + y)
+    scatter.setSymbol(symbol)
+    scatter.setSymbolSize(symbolSize)
+    plotWidget.getXAxis().setScale(scale)
+    plotWidget.getYAxis().setScale(scale)
+    plotWidget.resetZoom()
+    qapp.processEvents()
+
+    backend = plotWidget._backend
+    collections = [
+        artist
+        for artist in scatter._backendRenderer.get_children()
+        if isinstance(artist, PathCollection)
+    ]
+    assert len(collections) == 1
+    collection = collections[0]
+
+    pixels = plotWidget.dataToPixel(x[:50], y[:50], check=False)
+    positions = [(px, py) for px, py in zip(*pixels) if numpy.isfinite(px + py)]
+    positions += [(px + 2.5, py - 1.5) for px, py in positions[:10]]
+    left, top, width, height = plotWidget.getPlotBoundsInPixels()
+    positions += [(left + 1, top + 1), (left + width / 2, top + height / 2)]
+
+    nbPicked = 0
+    for px, py in positions:
+        xDisplay, yDisplay = backend._qtToMplPosition(px, py)
+        mouseEvent = MouseEvent(
+            "button_press_event", backend, int(xDisplay), int(yDisplay)
+        )
+        refPicked, refInfo = collection.contains(mouseEvent)
+        picked, info = scatter._backendRenderer._markersContain(collection, mouseEvent)
+        assert picked == refPicked
+        assert numpy.array_equal(
+            numpy.sort(info.get("ind", ())), numpy.sort(refInfo.get("ind", ()))
+        )
+        nbPicked += int(picked)
+
+        # Check through plot item picking
+        result = scatter.pick(px, py)
+        assert (result is not None) == refPicked
+
+    assert nbPicked > 0
