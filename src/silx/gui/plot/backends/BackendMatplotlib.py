@@ -31,6 +31,7 @@ __date__ = "21/12/2018"
 from typing import Literal
 import logging
 import datetime as dt
+import numbers
 import numpy
 
 from .utils import Range, ensureAspectRatio, findDimToKeep
@@ -55,6 +56,7 @@ from matplotlib.ticker import Formatter, Locator
 from matplotlib.tri import Triangulation
 from matplotlib.collections import TriMesh
 from matplotlib import path as mpath
+from matplotlib.transforms import Affine2D
 
 from . import BackendBase
 from .. import items
@@ -249,6 +251,7 @@ class _PickableContainer(Container):
     def __init__(self, *args, **kwargs):
         Container.__init__(self, *args, **kwargs)
         self.__zorder = None
+        self.__unitsWarningLogged = False
 
     @property
     def axes(self):
@@ -297,21 +300,49 @@ class _PickableContainer(Container):
         """
         paths = markers.get_paths()
         transforms = markers.get_transforms()
-        if len(paths) != 1 or len(transforms) != 1 or markers.have_units():
+        sizes = markers.get_sizes()
+        if len(paths) != 1 or len(transforms) != 1 or len(sizes) != 1:
             return markers.contains(mouseevent)
+
+        # Same checks as PathCollection.contains
+        figure = markers.figure
+        canvas = getattr(mouseevent, "canvas", None)
+        if figure is not None and canvas is not None and canvas is not figure.canvas:
+            return False, {}  # Mouse event from another canvas
         if not markers.get_visible():
             return False, {}
+        if markers.axes is not None:
+            _ = markers.axes.viewLim  # Getting viewLim updates it if needed
+
+        if markers.have_units():
+            if not self.__unitsWarningLogged:
+                self.__unitsWarningLogged = True
+                _logger.warning(
+                    "Unexpected matplotlib units: using slow picking of markers"
+                )
+            return markers.contains(mouseevent)
+        if len(paths[0].vertices) == 0:
+            return False, {}  # No marker, e.g., marker=""
+
+        # Same pick radius as PathCollection.contains
+        picker = markers.get_picker()
+        if isinstance(picker, numbers.Number) and picker is not True:
+            pickradius = float(picker)
+        else:
+            pickradius = markers.get_pickradius()
 
         offsets = markers.get_offsets()
         centers = markers.get_offset_transform().transform(offsets)
         # Marker size in pixels, with the pick radius around it,
         # which goes further at sharp corners
-        vertices = paths[0].vertices @ transforms[0][:2, :2].T
-        reach = numpy.abs(vertices).max() + 5 * markers.get_pickradius() + 1
-        around = numpy.flatnonzero(
-            (numpy.abs(centers[:, 0] - mouseevent.x) <= reach)
-            & (numpy.abs(centers[:, 1] - mouseevent.y) <= reach)
-        )
+        markerTransform = Affine2D(transforms[0]) + markers.get_transform()
+        vertices = markerTransform.transform(paths[0].vertices)
+        reach = numpy.nanmax(numpy.abs(vertices)) + 5 * max(pickradius, 0) + 1
+        with numpy.errstate(invalid="ignore"):
+            around = numpy.flatnonzero(
+                (numpy.abs(centers[:, 0] - mouseevent.x) <= reach)
+                & (numpy.abs(centers[:, 1] - mouseevent.y) <= reach)
+            )
         if len(around) == 0:
             return False, {}
 
@@ -319,10 +350,16 @@ class _PickableContainer(Container):
             paths,
             offsets=offsets[around],
             offset_transform=markers.get_offset_transform(),
-            pickradius=markers.get_pickradius(),
+            pickradius=pickradius,
         )
         aroundMarkers.set_transform(markers.get_transform())
-        aroundMarkers.set_sizes(markers.get_sizes(), markers.figure.dpi)
+        # Use the same marker size as the last draw (which is used for reach),
+        # dpi can have changed since then: retrieve dpi from transforms
+        scale = transforms[0][0, 0]
+        dpi = 72 * scale / numpy.sqrt(sizes[0]) if sizes[0] > 0 else 72
+        aroundMarkers.set_sizes(sizes, dpi)
+        if not numpy.allclose(aroundMarkers.get_transforms(), transforms):
+            return markers.contains(mouseevent)  # Not the expected transforms
         picked, info = aroundMarkers.contains(mouseevent)
         if not picked:
             return False, {}

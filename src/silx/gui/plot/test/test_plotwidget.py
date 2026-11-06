@@ -2298,3 +2298,95 @@ def testMatplotlibScatterPicking(qapp, qWidgetFactory, symbol, symbolSize, scale
         assert (result is not None) == refPicked
 
     assert nbPicked > 0
+
+
+@pytest.mark.parametrize(
+    "case",
+    ("picker", "transform", "units", "nofigure", "nomarker", "dpi", "canvas"),
+)
+def testMatplotlibMarkersContain(caplog, case):
+    """Test _PickableContainer._markersContain gives same result as matplotlib"""
+    from matplotlib.backend_bases import MouseEvent
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.collections import PathCollection
+    from matplotlib.figure import Figure
+    from matplotlib.markers import MarkerStyle
+    from matplotlib.transforms import Affine2D, IdentityTransform
+    from silx.gui.plot.backends.BackendMatplotlib import _PickableContainer
+
+    rng = numpy.random.default_rng(seed=0)
+    x = rng.uniform(0, 100, 2000)
+    y = rng.uniform(0, 100, 2000)
+
+    if case == "nofigure":  # Offsets in display coordinates
+        markers = PathCollection(
+            [MarkerStyle("d").get_path()],
+            sizes=(100,),
+            offsets=numpy.column_stack((x, y)) * 4,
+            offset_transform=IdentityTransform(),
+            pickradius=3,
+        )
+        centers = numpy.column_stack((x, y)) * 4
+        canvas = FigureCanvasAgg(Figure())  # Not related to markers
+    else:
+        figure = Figure(dpi=100)
+        canvas = FigureCanvasAgg(figure)
+        axes = figure.add_subplot()
+        if case == "units":
+            xdata = numpy.datetime64("2026-01-01") + (x * 86400).astype(
+                "timedelta64[s]"
+            )
+        else:
+            xdata = x
+        markers = axes.scatter(
+            xdata,
+            y,
+            marker={"nomarker": "", "dpi": "s"}.get(case, "d"),
+            s=30**2 if case == "dpi" else None,
+            picker=10 if case == "picker" else True,
+        )
+        if case == "transform":
+            markers.set_transform(Affine2D().scale(10, 6))
+        canvas.draw()
+        if case == "dpi":  # dpi changed since last draw
+            figure.set_dpi(200)
+        elif case == "canvas":  # Mouse events from another canvas
+            canvas = FigureCanvasAgg(Figure())
+        assert markers.have_units() == (case == "units")
+        centers = axes.transData.transform(
+            numpy.column_stack((axes.convert_xunits(xdata), y))
+        )
+
+    container = _PickableContainer([markers])
+    positions = list(centers[:50])
+    for offset in ((6, -5), (12, 0), (18, 0), (24, 0), (30, 0)):
+        positions += list(centers[:20] + offset)
+    nbPicked = 0
+    for cx, cy in positions:
+        mouseEvent = MouseEvent("button_press_event", canvas, int(cx), int(cy))
+        refPicked, refInfo = markers.contains(mouseEvent)
+        picked, info = container._markersContain(markers, mouseEvent)
+        assert picked == refPicked
+        if picked:
+            assert numpy.array_equal(
+                numpy.sort(info["ind"]), numpy.sort(refInfo["ind"])
+            )
+            nbPicked += 1
+    assert (nbPicked > 0) == (case not in ("nomarker", "canvas"))
+
+    # Units are not expected: fallback to PathCollection.contains with a warning
+    warnings = [r for r in caplog.records if "matplotlib units" in r.getMessage()]
+    assert len(warnings) == (1 if case == "units" else 0)
+
+
+def testMatplotlibPickCurveWithoutSymbol(qapp, qWidgetFactory):
+    """Test picking a curve with per-point colors and no symbol with matplotlib"""
+    plotWidget = qWidgetFactory(PlotWidget, backend="mpl")
+    x = numpy.arange(10.0)
+    colors = numpy.array([(1.0, 0.0, 0.0, 1.0)] * len(x))
+    curve = plotWidget.addCurve(x, x, color=colors, symbol="", linestyle="-")
+    plotWidget.resetZoom()
+    qapp.processEvents()
+
+    result = curve.pick(*plotWidget.dataToPixel(4.5, 4.5))
+    assert result is not None  # Line is picked
