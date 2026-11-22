@@ -45,6 +45,7 @@ Release Notes
 * `silx.gui.plot.tools.profile`: Profile windows use the backend of the profiled plot instead of the default backend (`PR #4899 <https://github.com/silx-kit/silx/pull/4899>`_)
 * `silx.gui.plot.tools.profile`: Fixed image profiles being recomputed on every pan and zoom (`PR #4898 <https://github.com/silx-kit/silx/pull/4898>`_)
 * `silx.gui.plot.items.ImageData`, `silx.gui.plot.items.ImageDataAggregated`: Fixed `setData` copying the data twice with `copy=True` and once with `copy=False` (`PR #4902 <https://github.com/silx-kit/silx/pull/4902>`_)
+* `silx.gui.plot.PlotWidget`: Fixed picking of the filled area of curves (`Issue #3406 <https://github.com/silx-kit/silx/issues/3406>`_)
 
 3.1.2: 2026/09/03
 -----------------
