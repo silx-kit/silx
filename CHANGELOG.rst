@@ -12,7 +12,7 @@ Release Notes
 * `silx.gui.dialog.DataFileDialog`, `silx.gui.dialog.ImageFileDialog`: Fixed `hasPendingEvents` returning `False` while a directory loads, and `True` after selecting the current directory (`Issue #4846 <https://github.com/silx-kit/silx/issues/4846>`_)
 * `silx.gui.plot.PlotWidget`: Fixed marker text not displayed when the marker point is outside the view but its text overlaps the view (`Issue #3914 <https://github.com/silx-kit/silx/issues/3914>`_)
 * `silx.gui.plot.PrintPreviewToolButton`: Fixed "Print preview" failing with PySide6 (`Issue #4827 <https://github.com/silx-kit/silx/issues/4827>`_)
-* `silx.gui.data`: NXdata axes are used as the coordinates of the pixels (a 2-value axis is a pair of coordinates, not a linear calibration) (`Issue #2448 <https://github.com/silx-kit/silx/issues/2448>`_)
+* `silx.io.nxdata`, `silx.gui.data`: Removed support of NXdata axes with 1 value (constant) or 2 values (linear calibration) (`Issue #2448 <https://github.com/silx-kit/silx/issues/2448>`_)
 * `silx.gui.plot.PrintPreviewToolButton`: Print sizes larger than the page are refused in the print geometry dialog (`Issue #1229 <https://github.com/silx-kit/silx/issues/1229>`_)
 * `silx.gui.icons`: Fixed crash with PySide6 when an SVG icon is freed or a copy of it is modified (`Issue #4852 <https://github.com/silx-kit/silx/issues/4852>`_)
 * `silx.gui.data`: Support the NXdata `@default_slice` attribute in the curve, complex image and volume views
