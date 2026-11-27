@@ -666,6 +666,21 @@ class NXdata:
         return list(axes_dataset_names)
 
     @property
+    def axes_errors(self) -> list[AxisDataset]:
+        """Return errors (uncertainties) associated with axes"""
+        if not self.is_valid:
+            raise InvalidNXdataError("Unable to parse invalid NXdata")
+
+        axes_errors = []
+        for name in self.axes_dataset_names:
+            if name is None:
+                axes_errors.append(None)
+                continue
+            axes_errors.append(self._get_axis_errors(name))
+
+        return axes_errors
+
+    @property
     def title(self) -> str:
         """Plot title. If not found, returns an empty string.
 
@@ -694,6 +709,7 @@ class NXdata:
             return ""
         return str(title)
 
+    @deprecated(replacement="axis_errors", since_version="3.2.0")
     def get_axis_errors(self, axis_name: str) -> AxisDataset:
         """Return errors (uncertainties) associated with an axis.
 
@@ -705,6 +721,9 @@ class NXdata:
         :return: Dataset with axis errors, or None
         :raise KeyError: if this group does not contain a dataset named axis_name
         """
+        return self._get_axis_errors(axis_name)
+
+    def _get_axis_errors(self, axis_name: str) -> AxisDataset:
         if not self.is_valid:
             raise InvalidNXdataError("Unable to parse invalid NXdata")
 
