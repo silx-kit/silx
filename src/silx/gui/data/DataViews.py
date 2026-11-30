@@ -27,7 +27,6 @@ import logging
 from typing import Any
 import numpy
 
-from silx.gui.data.NXdataWidgets import ArrayImagePlot
 from silx.gui.plot3d import items
 from silx.gui.plot3d.SceneWindow import SceneWindow
 import silx.io
@@ -41,8 +40,14 @@ from silx.gui.plot.actions.image import AggregationModeAction
 from silx.math.combo import min_max
 from ._DataInfo import DataInfo
 from ._DataView import DataView
-from ._RgbaImagePlot import RgbaImagePlot
-from ._NxCurvePlot import NxCurvePlot
+from ._DataView import DataViewPriority
+from ._RgbaImagePlot import RgbaImagePlot as _RgbaImagePlot
+from ._NXImagePlot import NXImagePlot as _NXImagePlot
+from ._NXCurvePlot import NXCurvePlot as _NXCurvePlot
+from ._NXScatterPlot import NXScatterPlot as _NXScatterPlot
+from ._NXComplexImagePlot import NXComplexImagePlot as _NXComplexImagePlot
+from ._NXVolumePlot import NXVolumePlot as _NXVolumePlot
+
 
 # DataViewHooks is part of the public API of this module
 from ._DataView import DataViewHooks  # noqa: F401
@@ -140,10 +145,10 @@ class SelectOneDataView(_CompositeDataView):
         :param qt.QWidget parent: Parent of the hold widget
         """
         super().__init__(parent, modeId, icon, label)
-        self.__views = {}
-        self.__currentView = None
+        self.__views: dict[str, DataView] = {}
+        self.__currentView: DataView | None = None
 
-    def getCurrentView(self):
+    def getCurrentView(self) -> DataView | None:
         return self.__currentView
 
     def setHooks(self, hooks):
@@ -197,12 +202,12 @@ class SelectOneDataView(_CompositeDataView):
         if not self.isSupportedData(data, info):
             return None
         views = [(v.getCachedDataPriority(data, info), v) for v in self.__views.keys()]
-        views = filter(lambda t: t[0] > DataView.UNSUPPORTED, views)
+        views = filter(lambda t: t[0] > DataViewPriority.UNSUPPORTED, views)
         views = sorted(views, key=lambda t: t[0], reverse=True)
 
         if len(views) == 0:
             return None
-        elif views[0][0] == DataView.UNSUPPORTED:
+        elif views[0][0] == DataViewPriority.UNSUPPORTED:
             return None
         else:
             return views[0][1]
@@ -250,7 +255,7 @@ class SelectOneDataView(_CompositeDataView):
         view = self.__getBestView(data, info)
         self.__currentView = view
         if view is None:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
         else:
             return view.getCachedDataPriority(data, info)
 
@@ -353,7 +358,7 @@ class SelectManyDataView(_CompositeDataView):
         views = [
             v
             for v in self.__views
-            if v.getCachedDataPriority(data, info) != DataView.UNSUPPORTED
+            if v.getCachedDataPriority(data, info) != DataViewPriority.UNSUPPORTED
         ]
         return views
 
@@ -371,12 +376,12 @@ class SelectManyDataView(_CompositeDataView):
 
     def getDataPriority(self, data, info):
         if not self.isSupportedData(data, info):
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
         priorities = [v.getCachedDataPriority(data, info) for v in self.__views]
-        priorities = [v for v in priorities if v != DataView.UNSUPPORTED]
+        priorities = [v for v in priorities if v != DataViewPriority.UNSUPPORTED]
         priorities = sorted(priorities)
         if len(priorities) == 0:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
         return priorities[-1]
 
     def replaceView(self, modeId, newView):
@@ -427,7 +432,7 @@ class _EmptyView(DataView):
         return qt.QLabel(parent)
 
     def getDataPriority(self, data, info):
-        return DataView.UNSUPPORTED
+        return DataViewPriority.UNSUPPORTED
 
 
 class _Plot1dView(DataView):
@@ -479,19 +484,19 @@ class _Plot1dView(DataView):
 
     def getDataPriority(self, data, info):
         if info.size <= 0:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
         if data is None or not info.isArray or not info.isNumeric:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
         if info.dim < 1:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
         if info.interpretation == "spectrum":
-            return 1000
+            return DataViewPriority.INTERPRETATION_MATCH
         if info.dim == 2 and info.shape[0] == 1:
-            return 210
+            return DataViewPriority.GOOD_HIGH
         if info.dim == 1:
-            return 100
+            return DataViewPriority.SUITABLE
         else:
-            return 10
+            return DataViewPriority.POOR
 
 
 class _Plot2dRecordView(DataView):
@@ -585,21 +590,21 @@ class _Plot2dRecordView(DataView):
 
     def getDataPriority(self, data, info):
         if info.size <= 0:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
         if data is None or not info.isRecord:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
         if info.dim < 1:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
         if info.countNumericColumns < 2:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
         if info.interpretation == "spectrum":
-            return 1000
+            return DataViewPriority.INTERPRETATION_MATCH
         if info.dim == 2 and info.shape[0] == 1:
-            return 210
+            return DataViewPriority.GOOD_HIGH
         if info.dim == 1:
-            return 40
+            return DataViewPriority.FAIR
         else:
-            return 10
+            return DataViewPriority.POOR
 
 
 class _Plot2dView(DataView):
@@ -675,19 +680,19 @@ class _Plot2dView(DataView):
 
     def getDataPriority(self, data, info):
         if info.size <= 0:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
         if data is None or not info.isArray or not (info.isNumeric or info.isBoolean):
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
         if info.isComplex:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
         if info.dim < 2:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
         if info.interpretation == "image":
-            return 1000
+            return DataViewPriority.INTERPRETATION_MATCH
         if info.dim == 2:
-            return 200
+            return DataViewPriority.GOOD
         else:
-            return 190
+            return DataViewPriority.GOOD_LOW
 
 
 class _Plot3dView(DataView):
@@ -729,17 +734,17 @@ class _Plot3dView(DataView):
 
     def getDataPriority(self, data, info):
         if info.size <= 0:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
         if data is None or not info.isArray or not info.isNumeric:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
         if info.dim < 3:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
         if min(data.shape) < 2:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
         if info.dim == 3:
-            return 100
+            return DataViewPriority.SUITABLE
         else:
-            return 10
+            return DataViewPriority.POOR
 
 
 class _ComplexImageView(DataView):
@@ -799,17 +804,17 @@ class _ComplexImageView(DataView):
 
     def getDataPriority(self, data, info):
         if info.size <= 0:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
         if data is None or not info.isArray or not info.isComplex:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
         if info.dim < 2:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
         if info.interpretation == "image":
-            return 1000
+            return DataViewPriority.INTERPRETATION_MATCH
         if info.dim == 2:
-            return 200
+            return DataViewPriority.GOOD
         else:
-            return 190
+            return DataViewPriority.GOOD_LOW
 
 
 class _ArrayView(DataView):
@@ -837,12 +842,12 @@ class _ArrayView(DataView):
 
     def getDataPriority(self, data, info):
         if info.size <= 0:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
         if data is None or not info.isArray or info.isRecord:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
         if info.dim < 2:
-            return DataView.UNSUPPORTED
-        return 500
+            return DataViewPriority.UNSUPPORTED
+        return DataViewPriority.PREFERRED
 
 
 class _ScalarView(DataView):
@@ -877,15 +882,15 @@ class _ScalarView(DataView):
 
     def getDataPriority(self, data, info):
         if info.size <= 0:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
         data = self.normalizeData(data)
         if info.shape is None:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
         if data is None:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
         if silx.io.is_group(data):
-            return DataView.UNSUPPORTED
-        return 2
+            return DataViewPriority.UNSUPPORTED
+        return DataViewPriority.GENERIC
 
 
 class _RecordView(DataView):
@@ -917,18 +922,18 @@ class _RecordView(DataView):
 
     def getDataPriority(self, data, info):
         if info.size <= 0:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
         if info.isRecord:
-            return 40
+            return DataViewPriority.FAIR
         if data is None or not info.isArray:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
         if info.dim == 1:
             if info.shape[0] == 1:
-                return 510
-            return 500
+                return DataViewPriority.PREFERRED_HIGH
+            return DataViewPriority.PREFERRED
         elif info.isRecord:
-            return 40
-        return DataView.UNSUPPORTED
+            return DataViewPriority.FAIR
+        return DataViewPriority.UNSUPPORTED
 
 
 class _HexaView(DataView):
@@ -956,10 +961,10 @@ class _HexaView(DataView):
 
     def getDataPriority(self, data, info):
         if info.size <= 0:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
         if info.isVoid:
-            return 2000
-        return DataView.UNSUPPORTED
+            return DataViewPriority.DEDICATED
+        return DataViewPriority.UNSUPPORTED
 
 
 class _Hdf5View(DataView):
@@ -993,9 +998,9 @@ class _Hdf5View(DataView):
     def getDataPriority(self, data, info):
         widget = self.getWidget()
         if widget.isSupportedData(data):
-            return 1
+            return DataViewPriority.LAST_RESORT
         else:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
 
 
 class _RawView(CompositeDataView):
@@ -1043,7 +1048,7 @@ class _InvalidNXdataView(DataView):
         data = self.normalizeData(data)
 
         if not info.isInvalidNXdata:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
 
         if info.hasNXdata:
             self._msg = "NXdata seems valid, but cannot be displayed "
@@ -1085,7 +1090,7 @@ class _InvalidNXdataView(DataView):
                 else:
                     self._msg += " but the corresponding NXdata seems to be"
                     self._msg += " malformed."
-        return 100
+        return DataViewPriority.SUITABLE
 
 
 class _NXdataBaseDataView(DataView):
@@ -1101,17 +1106,17 @@ class _NXdataBaseDataView(DataView):
 
     def getDataPriority(self, data: Any, info: DataInfo) -> int:
         if not info.hasNXdata:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
 
         data = self.normalizeData(data)
         nxd = nxdata.get_default(data, validate=False)
         if nxd is None:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
 
         return self._getNXDataPriority(nxd)
 
     def _getNXDataPriority(self, nxd: NXdata) -> int:
-        return DataView.UNSUPPORTED
+        return DataViewPriority.UNSUPPORTED
 
 
 class _NXdataScalarView(_NXdataBaseDataView):
@@ -1147,7 +1152,9 @@ class _NXdataScalarView(_NXdataBaseDataView):
         self.getWidget().setArrayData(signal, labels=True)
 
     def _getNXDataPriority(self, nxd: NXdata) -> int:
-        return 100 if nxd.signal.ndim == 0 else DataView.UNSUPPORTED
+        if nxd.signal.ndim == 0:
+            return DataViewPriority.SUITABLE
+        return DataViewPriority.UNSUPPORTED
 
 
 class _NXdataCurveView(_NXdataBaseDataView):
@@ -1167,13 +1174,13 @@ class _NXdataCurveView(_NXdataBaseDataView):
             icon=icons.getQIcon("view-1d"),
         )
 
-    def createWidget(self, parent) -> NxCurvePlot:
-        widget = NxCurvePlot(parent)
+    def createWidget(self, parent) -> _NXCurvePlot:
+        widget = _NXCurvePlot(parent)
         return widget
 
     def axesNames(self, data, info):
         # Disabled the default axis selector widget
-        # NxCurvePlot implements its own
+        # _NXCurvePlot implements its own
         return None
 
     def _clear(self):
@@ -1186,13 +1193,6 @@ class _NXdataCurveView(_NXdataBaseDataView):
         if nxd is None:
             return
 
-        axes_errors = []
-        for axis in nxd.axes_dataset_names:
-            if axis is None:
-                axes_errors.append(None)
-            else:
-                axes_errors.append(nxd.get_axis_errors(axis))
-
         self.getWidget().setCurvesData(
             signals=[nxd.signal] + nxd.auxiliary_signals,
             signal_names=[nxd.signal_name] + nxd.auxiliary_signals_names,
@@ -1201,15 +1201,18 @@ class _NXdataCurveView(_NXdataBaseDataView):
             axes=nxd.axes,
             axes_scales=nxd.plot_style.axes_scale_types,
             axes_names=nxd.axes_names,
-            axes_errors=axes_errors,
+            axes_errors=nxd.axes_errors,
             title=nxd.title or nxd.signal_name,
+            selection=nxd.get_default_slice_selection(expected_n_dims=1),
         )
 
     def _getNXDataPriority(self, nxd: NXdata) -> int:
         if nxd.signal.ndim >= 1:
-            return 200 if nxd.interpretation == "spectrum" else 110
+            if nxd.interpretation == "spectrum":
+                return DataViewPriority.GOOD
+            return DataViewPriority.SUITABLE_HIGH
         else:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
 
 
 class _NXdataXYVScatterView(_NXdataBaseDataView):
@@ -1226,9 +1229,7 @@ class _NXdataXYVScatterView(_NXdataBaseDataView):
         )
 
     def createWidget(self, parent):
-        from silx.gui.data.NXdataWidgets import XYVScatterPlot
-
-        widget = XYVScatterPlot(parent)
+        widget = _NXScatterPlot(parent)
         widget.getScatterView().setColormap(self.defaultColormap())
         widget.getScatterView().getScatterToolBar().getColormapAction().setColormapDialog(
             self.defaultColorDialog()
@@ -1245,6 +1246,8 @@ class _NXdataXYVScatterView(_NXdataBaseDataView):
     def setData(self, data):
         data = self.normalizeData(data)
         nxd = nxdata.get_default(data, validate=False)
+        if nxd is None:
+            return
 
         x_axis, y_axis = nxd.axes[-2:]
         if x_axis is None:
@@ -1253,15 +1256,7 @@ class _NXdataXYVScatterView(_NXdataBaseDataView):
             y_axis = numpy.arange(nxd.signal.size)
 
         x_label, y_label = nxd.axes_names[-2:]
-        if x_label is not None:
-            x_errors = nxd.get_axis_errors(x_label)
-        else:
-            x_errors = None
-
-        if y_label is not None:
-            y_errors = nxd.get_axis_errors(y_label)
-        else:
-            y_errors = None
+        x_errors, y_errors = nxd.axes_errors[-2:]
 
         self._updateColormap(nxd)
 
@@ -1280,7 +1275,9 @@ class _NXdataXYVScatterView(_NXdataBaseDataView):
         )
 
     def _getNXDataPriority(self, nxd: NXdata) -> int:
-        return 200 if isScatter(nxd, naxes=2) else DataView.UNSUPPORTED
+        if isScatter(nxd, naxes=2):
+            return DataViewPriority.GOOD
+        return DataViewPriority.UNSUPPORTED
 
 
 class _NXdataImageView(_NXdataBaseDataView):
@@ -1297,9 +1294,7 @@ class _NXdataImageView(_NXdataBaseDataView):
         )
 
     def createWidget(self, parent):
-        from silx.gui.data.NXdataWidgets import ArrayImagePlot
-
-        widget = ArrayImagePlot(parent)
+        widget = _NXImagePlot(parent)
         widget.getPlot().setDefaultColormap(self.defaultColormap())
         widget.getPlot().getColormapAction().setColormapDialog(
             self.defaultColorDialog()
@@ -1320,7 +1315,7 @@ class _NXdataImageView(_NXdataBaseDataView):
             return
         self._updateColormap(nxd)
 
-        widget: ArrayImagePlot = self.getWidget()
+        widget: _NXImagePlot = self.getWidget()
         widget.setImageData(
             [nxd.signal] + nxd.auxiliary_signals,
             axes=nxd.axes,
@@ -1328,17 +1323,25 @@ class _NXdataImageView(_NXdataBaseDataView):
             axes_names=nxd.axes_names,
             axes_scales=nxd.plot_style.axes_scale_types,
             title=nxd.title,
+            selection=nxd.get_default_slice_selection(expected_n_dims=2),
         )
 
     def _getNXDataPriority(self, nxd: NXdata) -> int:
         if nxd.signal.ndim >= 2 and not numpy.iscomplexobj(nxd.signal):
-            return 200 if nxd.interpretation == "image" else 120
+            return (
+                DataViewPriority.GOOD
+                if nxd.interpretation == "image"
+                else DataViewPriority.SUITABLE_HIGHEST
+            )
         else:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
 
 
 class _NXDataRgbaImageView(_NXdataBaseDataView):
-    """DataView using a Plot2D for displaying NXdata RGB(A) images"""
+    """DataView using a Plot2D for displaying NXdata RGB(A) images.
+
+    Only "rgb-image" and "rgba-image" @interpretation are supported.
+    """
 
     def __init__(self, parent):
         _NXdataBaseDataView.__init__(
@@ -1350,7 +1353,7 @@ class _NXDataRgbaImageView(_NXdataBaseDataView):
         )
 
     def createWidget(self, parent):
-        return RgbaImagePlot(parent)
+        return _RgbaImagePlot(parent)
 
     def axesNames(self, data, info):
         # disabled (used by default axis selector widget in Hdf5Viewer)
@@ -1365,7 +1368,7 @@ class _NXDataRgbaImageView(_NXdataBaseDataView):
         if nxd is None:
             return
 
-        widget: RgbaImagePlot = self.getWidget()
+        widget: _RgbaImagePlot = self.getWidget()
         widget.setImageData(
             [nxd.signal] + nxd.auxiliary_signals,
             axes=nxd.axes,
@@ -1375,7 +1378,9 @@ class _NXDataRgbaImageView(_NXdataBaseDataView):
         )
 
     def _getNXDataPriority(self, nxd: NXdata) -> int:
-        return 200 if isRgba(nxd) else DataView.UNSUPPORTED
+        if isRgba(nxd):
+            return DataViewPriority.GOOD
+        return DataViewPriority.UNSUPPORTED
 
 
 class _NXdataComplexImageView(_NXdataBaseDataView):
@@ -1392,9 +1397,7 @@ class _NXdataComplexImageView(_NXdataBaseDataView):
         )
 
     def createWidget(self, parent):
-        from silx.gui.data.NXdataWidgets import ArrayComplexImagePlot
-
-        widget = ArrayComplexImagePlot(parent, colormap=self.defaultColormap())
+        widget = _NXComplexImagePlot(parent, colormap=self.defaultColormap())
         widget.getPlot().getColormapAction().setColormapDialog(
             self.defaultColorDialog()
         )
@@ -1409,22 +1412,13 @@ class _NXdataComplexImageView(_NXdataBaseDataView):
 
         self._updateColormap(nxd)
 
-        # last two axes are Y & X
-        img_slicing = slice(-2, None)
-        y_axis, x_axis = nxd.axes[img_slicing]
-        y_label, x_label = nxd.axes_names[img_slicing]
-        x_units = get_attr_as_unicode(x_axis, "units") if x_axis else None
-        y_units = get_attr_as_unicode(y_axis, "units") if y_axis else None
-
         self.getWidget().setImageData(
             [nxd.signal] + nxd.auxiliary_signals,
-            x_axis=x_axis,
-            y_axis=y_axis,
-            signals_names=[nxd.signal_name] + nxd.auxiliary_signals_names,
-            xlabel=x_label,
-            ylabel=y_label,
+            axes=nxd.axes,
+            signalsNames=[nxd.signal_name] + nxd.auxiliary_signals_names,
+            axesNames=nxd.axes_names,
             title=nxd.title,
-            keep_ratio=(x_units == y_units),
+            selection=nxd.get_default_slice_selection(expected_n_dims=2),
         )
 
     def axesNames(self, data, info):
@@ -1433,9 +1427,11 @@ class _NXdataComplexImageView(_NXdataBaseDataView):
 
     def _getNXDataPriority(self, nxd: NXdata) -> int:
         if nxd.signal.ndim >= 2 and numpy.iscomplexobj(nxd.signal):
-            return 200 if nxd.interpretation == "image" else 120
+            if nxd.interpretation == "image":
+                return DataViewPriority.GOOD
+            return DataViewPriority.SUITABLE_HIGHEST
         else:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
 
 
 class _NXdataVolumeView(_NXdataBaseDataView):
@@ -1460,9 +1456,7 @@ class _NXdataVolumeView(_NXdataBaseDataView):
         return data
 
     def createWidget(self, parent):
-        from silx.gui.data._NxVolumePlot import NxVolumePlot
-
-        widget = NxVolumePlot(parent)
+        widget = _NXVolumePlot(parent)
         return widget
 
     def axesNames(self, data, info):
@@ -1482,13 +1476,14 @@ class _NXdataVolumeView(_NXdataBaseDataView):
             axes=nxd.axes,
             axes_names=nxd.axes_names,
             title=nxd.title or nxd.signal_name,
+            selection=nxd.get_default_slice_selection(expected_n_dims=3),
         )
 
     def _getNXDataPriority(self, nxd: NXdata) -> int:
         if nxd.signal.ndim >= 3:
-            return 90  # Below other view to avoid default selection
+            return DataViewPriority.SUITABLE_LOW
         else:
-            return DataView.UNSUPPORTED
+            return DataViewPriority.UNSUPPORTED
 
 
 class _NxDataScatter3D(_NXdataBaseDataView):
@@ -1530,7 +1525,9 @@ class _NxDataScatter3D(_NXdataBaseDataView):
             self._scatterItem.setSymbolSize(sizes)
 
     def _getNXDataPriority(self, nxd: NXdata) -> int:
-        return 200 if isScatter(nxd, naxes=3) else DataView.UNSUPPORTED
+        if isScatter(nxd, naxes=3):
+            return DataViewPriority.GOOD
+        return DataViewPriority.UNSUPPORTED
 
 
 class _NXdataView(CompositeDataView):

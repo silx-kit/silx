@@ -27,7 +27,6 @@ view from the ones provided by silx.
 
 import logging
 import os.path
-import collections
 from silx.gui import qt
 from silx.gui.data import DataViews
 from silx.gui.data.DataViews import (
@@ -41,6 +40,7 @@ from silx.gui.utils import blockSignals
 from silx.gui.data.NumpyAxesSelector import NumpyAxesSelector
 from silx.utils.deprecation import deprecated_warning
 
+from ._models import DataSelection
 from ._utils import normalizeData as _normalizeData
 
 __authors__ = ["V. Valls"]
@@ -49,11 +49,6 @@ __date__ = "12/02/2019"
 
 
 _logger = logging.getLogger(__name__)
-
-
-DataSelection = collections.namedtuple(
-    "DataSelection", ["filename", "datapath", "slice", "permutation"]
-)
 
 
 class DataViewer(qt.QFrame):
@@ -88,6 +83,13 @@ class DataViewer(qt.QFrame):
 
     dataChanged = qt.Signal()
     """Emitted when the data changes"""
+
+    dataDisplayed = qt.Signal()
+    """Emitted after the current view receives its data and selection.
+
+    Display updates are deferred. This signal reports every completed update,
+    including updates that keep the same slicing and permutation.
+    """
 
     selectionChanged = qt.Signal(object, object)
     """Emitted when the data selection changes.
@@ -137,6 +139,10 @@ class DataViewer(qt.QFrame):
         self.__index = {}
         """store stack index for each views"""
 
+        self.__setDataInViewTimer = qt.QTimer(self)
+        self.__setDataInViewTimer.setSingleShot(True)
+        self.__setDataInViewTimer.timeout.connect(self.__setDataInView)
+
         self._initializeViews()
 
     def _initializeViews(self):
@@ -144,6 +150,10 @@ class DataViewer(qt.QFrame):
         views = self.createDefaultViews(self.__stack)
         self.__views = list(views)
         self.setDisplayMode(DataViews.EMPTY_MODE)
+
+    def getAxesSelectorWidget(self) -> qt.QGroupBox:
+        """Returns the existing axis selection group and its controls."""
+        return self.__axisSelection
 
     def setGlobalHooks(self, hooks):
         """Set a data view hooks for all the views
@@ -291,26 +301,31 @@ class DataViewer(qt.QFrame):
             filename, datapath, slicing, permutation
         )
 
-        # TODO: would be good to avoid that, it should be synchonous
-        qt.QTimer.singleShot(10, self.__setDataInView)
+        # Deferred, not synchronous: successive changes (e.g. setData then
+        # setDisplayMode) restart the timer, so the view is updated only once
+        self.__setDataInViewTimer.start(10)
+
+    def __isSelectionChanged(self) -> bool:
+        """Returns True if the slicing or the permutation of the displayed data
+        differs from the last one reported by :attr:`selectionChanged`."""
+        current = self.__displayedSelection
+        if current is None:
+            return False
+        previous = self.__previousSelection
+        return (current.slice, current.permutation) != (
+            previous.slice,
+            previous.permutation,
+        )
 
     def __setDataInView(self):
         self.__currentView.setData(self.__displayedData)
         self.__currentView.setDataSelection(self.__displayedSelection)
 
-        if self.__displayedSelection is None:
-            return
-
-        # Emit signal only when selection has changed
-        if (
-            self.__previousSelection.slice != self.__displayedSelection.slice
-            or self.__previousSelection.permutation
-            != self.__displayedSelection.permutation
-        ):
-            self.selectionChanged.emit(
-                self.__displayedSelection.slice, self.__displayedSelection.permutation
-            )
-            self.__previousSelection = self.__displayedSelection
+        if self.__isSelectionChanged():
+            selection = self.__displayedSelection
+            self.selectionChanged.emit(selection.slice, selection.permutation)
+            self.__previousSelection = selection
+        self.dataDisplayed.emit()
 
     def setDisplayedView(self, view):
         """Set the displayed view.
@@ -466,7 +481,7 @@ class DataViewer(qt.QFrame):
         for v in self.__views:
             views.extend(v.getMatchingViews(data, info))
         views = [(v.getCachedDataPriority(data, info), v) for v in views]
-        views = filter(lambda t: t[0] > DataViews.DataView.UNSUPPORTED, views)
+        views = filter(lambda t: t[0] > DataViews.DataViewPriority.UNSUPPORTED, views)
         views = sorted(views, reverse=True)
         views = [v[1] for v in views]
 

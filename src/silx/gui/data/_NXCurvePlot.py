@@ -1,9 +1,11 @@
 from typing import Sequence
 
+import h5py
 import numpy
 
 from silx.gui import qt
 
+from ...io.nxdata._utils import AxisDataset
 from ..plot import Plot1D
 from ..plot.items import Curve
 from ..plot.items import types
@@ -12,7 +14,7 @@ from ._models import Axis, Signal
 from .NumpyAxesSelector import NumpyAxesSelector
 
 
-class NxCurvePlot(qt.QWidget):
+class NXCurvePlot(qt.QWidget):
     """
     Widget for plotting NXdata signals as curves, with support of auxiliary signals errors and axes.
 
@@ -44,15 +46,16 @@ class NxCurvePlot(qt.QWidget):
 
     def setCurvesData(
         self,
-        signals: Sequence[numpy.ndarray],
-        signal_names: Sequence[str],
-        signal_errors: Sequence[numpy.ndarray | None] | None = None,
+        signals: Sequence[h5py.Dataset | numpy.ndarray],
+        signal_names: Sequence[str | None],
+        signal_errors: Sequence[h5py.Dataset | numpy.ndarray | None] | None = None,
         signal_scale: types.AxisScaleType | None = None,
-        axes: Sequence[numpy.ndarray] | None = None,
-        axes_names: Sequence[str] | None = None,
-        axes_errors: Sequence[numpy.ndarray | None] | None = None,
+        axes: Sequence[AxisDataset] | None = None,
+        axes_names: Sequence[str | None] | None = None,
+        axes_errors: Sequence[AxisDataset] | None = None,
         axes_scales: Sequence[types.AxisScaleType | None] | None = None,
         title: str | None = None,
+        selection: tuple[int | slice, ...] | None = None,
     ) -> None:
         # Clear everything to avoid stale data if one of the operations below raises an error
         self.__signals.clear()
@@ -97,6 +100,9 @@ class NxCurvePlot(qt.QWidget):
                 self._axesSelector.setLabels(axes_names)
             self._axesSelector.setData(signals[0])
 
+            if selection is not None:
+                self._axesSelector.setSelection(selection)
+
             if len(signals[0].shape) < 2:
                 self._axesSelector.hide()
             else:
@@ -131,10 +137,12 @@ class NxCurvePlot(qt.QWidget):
                 )
             )
         mainSignal = self.__signals[0]
-        self._plot.getYAxis().setScale(mainSignal.scale)
+        if mainSignal.scale is not None:
+            self._plot.getYAxis().setScale(mainSignal.scale)
         self._plot.setActiveCurve(mainSignal.name)
 
-        self._plot.getXAxis().setScale(axis.scale)
+        if axis.scale is not None:
+            self._plot.getXAxis().setScale(axis.scale)
         self._plot.setGraphXLabel(axis.name)
         self._plot.resetZoom()
 

@@ -56,6 +56,7 @@ from .CurvesROIWidget import CurvesROIDockWidget
 from .MaskToolsWidget import MaskToolsDockWidget
 from .StatsWidget import BasicStatsWidget
 from .ColorBar import ColorBarWidget
+from .PlotWidget import _GraphFormat, _deduceGraphFormat
 
 try:
     from ..console import IPythonDockWidget
@@ -428,6 +429,11 @@ class PlotWindow(PlotWidget):
     def getSelectionMask(self):
         """Return the current mask handled by :attr:`maskToolsDockWidget`.
 
+        This is the mask of the mask tool, which is not necessarily the mask
+        of the active image item (see :meth:`.ImageBase.getMaskData`).
+        Both are the same only if synchronisation is enabled with
+        :meth:`.MaskToolsWidget.setItemMaskUpdated` (disabled by default).
+
         :return: The array of the mask with dimension of the 'active' image.
                  If there is no active image, an empty array is returned.
         :rtype: 2D numpy.ndarray of uint8
@@ -439,6 +445,13 @@ class PlotWindow(PlotWidget):
 
         If the provided mask has not the same dimension as the 'active'
         image, it will by cropped or padded.
+
+        By default, this mask is only displayed as an overlay on the plot:
+        it does not set the mask of the active image item
+        (see :meth:`.ImageBase.setMaskData`) and is thus not taken into account
+        by the colormap autoscale and the plot tools (histogram, profile...).
+        To also update the image item mask, enable synchronisation with
+        :meth:`.MaskToolsWidget.setItemMaskUpdated`.
 
         :param mask: The array to use for the mask.
         :type mask: numpy.ndarray of uint8 of dimension 2, C-contiguous.
@@ -505,24 +518,35 @@ class PlotWindow(PlotWidget):
     def saveGraph(
         self,
         filename: str | StringIO | BytesIO,
-        fileFormat: str | None = None,
+        fileFormat: _GraphFormat | None = None,
         dpi: int | None = None,
     ) -> bool:
         # Overwrite the original function to be able to grab the central widget and
         # potentially have the colorbar embed.
-        if fileFormat == "png":
-            centralWidget = self.centralWidget()
-            pixmap = centralWidget.grab()
-            if dpi is None:
-                pixmap.save(filename)
-            else:
-                image = pixmap.toImage()
-                # note: 0.0254 is used to convert from inch to meter
-                image.setDotsPerMeterX(dpi / 0.0254)
-                image.setDotsPerMeterY(dpi / 0.0254)
-                image.save(filename)
-            return True
-        return super().saveGraph(filename=filename, fileFormat=fileFormat, dpi=dpi)
+        if fileFormat is None:
+            fileFormat = _deduceGraphFormat(filename)
+        if fileFormat != "png":
+            return super().saveGraph(filename=filename, fileFormat=fileFormat, dpi=dpi)
+
+        image = self.centralWidget().grab().toImage()
+        if dpi is not None:
+            # note: 0.0254 is used to convert from inch to meter
+            image.setDotsPerMeterX(round(dpi / 0.0254))
+            image.setDotsPerMeterY(round(dpi / 0.0254))
+
+        if isinstance(filename, str):
+            return image.save(filename, "png")
+
+        # Qt cannot write to Python file-like objects: go through a QBuffer
+        buffer = qt.QBuffer()
+        buffer.open(qt.QIODevice.WriteOnly)
+        try:
+            if not image.save(buffer, "png"):
+                return False
+            filename.write(bytes(buffer.data()))
+        finally:
+            buffer.close()
+        return True
 
     def toolBar(self):
         """Return a QToolBar from the QAction of the PlotWindow."""
@@ -1016,13 +1040,15 @@ class Plot2D(PlotWindow):
         self.colorbarAction.setVisible(True)
         self.getColorBarWidget().setVisible(True)
 
-        # Put colorbar action after colormap action
-        actions = self.toolBar().actions()
-        for action in actions:
-            if action is self.getColormapAction():
-                break
+        self._showAxisAction = actions_control.ShowAxisAction(self, parent=self)
+        self.toolBar().insertAction(self.colorbarAction, self._showAxisAction)
 
+        # Connect signals / slots
         self.sigActiveImageChanged.connect(self.__activeImageChanged)
+
+    def getShowAxisAction(self) -> actions_control.ShowAxisAction:
+        """Action toggling the display of the plot axes."""
+        return self._showAxisAction
 
     def __activeImageChanged(self, previous, legend):
         """Handle change of active image

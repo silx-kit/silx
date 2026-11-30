@@ -4,9 +4,40 @@ Release Notes
 3.2.0: ????/??/??
 -----------------
 
+* `silx.gui.plot.PlotWidget`: Fixed resetting the zoom being slow when adding many curves (`Issue #4673 <https://github.com/silx-kit/silx/issues/4673>`_)
+* `silx.gui.plot.StatsWidget`: Fixed the statistics table being slow to fill for plots with many curves (`Issue #4673 <https://github.com/silx-kit/silx/issues/4673>`_)
+* `silx.gui.data`: Fixed the axis scales chosen by the user being reset when another NXdata is displayed (`Issue #4739 <https://github.com/silx-kit/silx/issues/4739>`_)
+* `silx.gui.data`: Fixed `RuntimeError` "Signal source has been deleted" when closing a widget with PySide6 (`Issue #4740 <https://github.com/silx-kit/silx/issues/4740>`_)
+* `silx.gui.hdf5`: Fixed exceptions raised for tree items with no accessible HDF5 object (for example a malformed SPEC file with an empty-named counter) (`Issue #4395 <https://github.com/silx-kit/silx/issues/4395>`_)
+* `silx.gui.dialog.DataFileDialog`, `silx.gui.dialog.ImageFileDialog`: Fixed `hasPendingEvents` returning `False` while a directory loads, and `True` after selecting the current directory (`Issue #4846 <https://github.com/silx-kit/silx/issues/4846>`_)
+* `silx.gui.plot.PrintPreviewToolButton`: Fixed "Print preview" failing with PySide6 (`Issue #4827 <https://github.com/silx-kit/silx/issues/4827>`_)
+* `silx.gui.plot.PrintPreviewToolButton`: Print sizes larger than the page are refused in the print geometry dialog (`Issue #1229 <https://github.com/silx-kit/silx/issues/1229>`_)
+* `silx.gui.icons`: Fixed crash with PySide6 when an SVG icon is freed or a copy of it is modified (`Issue #4852 <https://github.com/silx-kit/silx/issues/4852>`_)
+* `silx.gui.data`: Support the NXdata `@default_slice` attribute in the curve, complex image and volume views
+* `silx.gui.data`: Fixed a frame showing stale data when it needs an unavailable HDF5 filter (`Issue #4720 <https://github.com/silx-kit/silx/issues/4720>`_)
+* `silx.gui.plot3d`: Fixed zoom with the mouse wheel jumping when the wheel turns fast (`Issue #1556 <https://github.com/silx-kit/silx/issues/1556>`_)
+* `silx.gui.plot.PlotWidget`: Fixed `pan` and the arrow keys ignoring the axes limits constraints (`Issue #1298 <https://github.com/silx-kit/silx/issues/1298>`_)
+* `silx.gui.plot.PlotWidget`: Fixed `RuntimeError` of the matplotlib backend when the widget is deleted during a redraw (`Issue #4836 <https://github.com/silx-kit/silx/issues/4836>`_)
+* `silx.gui.plot.Plot2D`: Added an action to the toolbar to show/hide the axes (`Issue #4793 <https://github.com/silx-kit/silx/issues/4793>`_)
+* `silx.gui.plot.items.Scatter`: Fixed missing scatter profiles when several profiles are computed at the same time (`Issue #4838 <https://github.com/silx-kit/silx/issues/4838>`_)
+* `silx.gui.plot.tools.profile`: Fixed an outdated profile replacing the current profile (`Issue #4844 <https://github.com/silx-kit/silx/issues/4844>`_)
+* `silx.gui.utils.testutils`: `TestCaseQt.mouseMove` sends the move event to the widget without moving the system cursor (`Issue #4840 <https://github.com/silx-kit/silx/issues/4840>`_)
+* `silx.gui.utils.testutils`: Added `TestCaseQt.mouseMoveWithSystemCursor` (`Issue #4840 <https://github.com/silx-kit/silx/issues/4840>`_)
+* `silx.gui.plot.stats`: Deprecated setting the stats context `data` and the context attributes `xData`, `yData`, `origin` and `scale` (`Issue #2367 <https://github.com/silx-kit/silx/issues/2367>`_)
+* `silx.math.fit.FitManager`: Fixed `ValueError` with NaN or inf in the data for the "Strip" and "Snip" backgrounds and for weighted fits (`Issue #4228 <https://github.com/silx-kit/silx/issues/4228>`_)
+* `silx.gui.widgets.ThreadPoolPushButton`: Fixed crash with PySide6 when the button is deleted (`Issue #4831 <https://github.com/silx-kit/silx/issues/4831>`_)
+* `silx.io.specfile`: Fixed file header containing the first scan header for files without `#F` line (`Issue #3211 <https://github.com/silx-kit/silx/issues/3211>`_)
+* `silx.math.fit.bgtheories`: Fixed stale Strip and Snip backgrounds being returned after changing `StripThresholdFactor`, the smoothing or anchors settings, or the data in place (`Issue #4609 <https://github.com/silx-kit/silx/issues/4609>`_)
+* `silx.gui.dialog.ColormapDialog`: Added a button to reverse the colormap
 * `silx.opencl.codec.bitshuffle_lz4`: Fixed `TypeError` in `BitshuffleLz4.decompress` for host data (`Issue #4777 <https://github.com/silx-kit/silx/issues/4777>`_)
 * `silx.opencl.codec.bitshuffle_lz4`: `unblock_bslz4` and `BitshuffleLz4.decompress` accept any contiguous buffer (numpy array, pinned memory) as compressed input, not only `bytes` (`Issue #4777 <https://github.com/silx-kit/silx/issues/4777>`_)
 * `silx.opencl.codec.bitshuffle_lz4`: Added `block_position` parameter to `BitshuffleLz4.decompress` to provide LZ4 block positions computed on the host (`unblock_bslz4`) for data already on the device, skipping the slow `lz4_unblock` kernel; fixed buffer overflow when decompressing on-device-unblocked chunks larger than the allocated size (`Issue #4777 <https://github.com/silx-kit/silx/issues/4777>`_)
+* `silx.gui.plot`: Fixed the mask pencil preview size with a scaled image (`Issue #1797 <https://github.com/silx-kit/silx/issues/1797>`_)
+* `silx.opencl.codec.bitshuffle_lz4`: Fixed `BitshuffleLz4.decompress` returning wrong values for 64-bit data that uses its high bits (e.g. `float64` and large integers) (`Issue #4661 <https://github.com/silx-kit/silx/issues/4661>`_)
+* `silx.gui.plot3d`: Fixed the camera reset not being applied on the first display of a scene (`Issue #2650 <https://github.com/silx-kit/silx/issues/2650>`_)
+* `silx.gui.plot3d`: Fixed scatter symbols not being clipped by a clip plane (`Issue #2137 <https://github.com/silx-kit/silx/issues/2137>`_)
+* `silx.gui.data`: Fixed error when displaying NXdata scatters with errors and units
+* `silx.io.nxdata.parse.NXdata`: New property `axes_errors` to get all axes errors (`None` if there is none)
 
 3.1.2: 2026/09/03
 -----------------

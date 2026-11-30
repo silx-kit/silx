@@ -34,6 +34,7 @@ import traceback
 from types import TracebackType
 
 import silx.io.nxdata
+from silx.io.utils import _get_local_file_path
 from silx.gui import qt
 from silx.gui import icons
 import silx.gui.hdf5
@@ -53,6 +54,24 @@ class Viewer(qt.QMainWindow):
     """
     This window allows to browse a data file like images or HDF5 and it's
     content.
+    """
+
+    _DATA_PANEL_FACTORY = DataPanel
+    """Class of the widget displaying the selected data."""
+
+    sigFileLoaded = qt.Signal(object)
+    """Emitted when a file was opened in the tree, including when it is reloaded.
+
+    Provides the root h5py-like object.
+    The viewer owns this object: listeners can use it but must not close it.
+    """
+
+    sigFileAboutToBeClosed = qt.Signal(object)
+    """Emitted just before the viewer closes a file, including when it is
+    reloaded or when the window is closed.
+
+    Provides the root h5py-like object, which is still open.
+    Listeners must release the references they hold on objects from this file.
     """
 
     def __init__(self, parent=None, settings=None):
@@ -118,7 +137,7 @@ class Viewer(qt.QMainWindow):
         self._customPlotSelectionWindow = CustomPlotSelectionWindow(self)
         self._customPlotSelectionWindow.setVisible(False)
 
-        self.__dataPanel = DataPanel(self, self.__context)
+        self.__dataPanel = self._DATA_PANEL_FACTORY(self, self.__context)
 
         spliter = qt.QSplitter(self)
         spliter.addWidget(rightPanel)
@@ -159,6 +178,18 @@ class Viewer(qt.QMainWindow):
 
     def createApplicationContext(self, settings):
         return ApplicationContext(self, settings)
+
+    def getDataPanel(self) -> qt.QWidget:
+        """Returns the panel displaying the selected data."""
+        return self.__dataPanel
+
+    def getHdf5TreeView(self) -> silx.gui.hdf5.Hdf5TreeView:
+        """Returns the tree view browsing the opened files."""
+        return self.__treeview
+
+    def getBrowserSplitter(self) -> qt.QSplitter:
+        """Returns the splitter holding the file tree and the custom NXdata panel."""
+        return self.__splitter2
 
     def __createTreeWindow(self, treeView):
         toolbar = qt.QToolBar(self)
@@ -282,18 +313,15 @@ class Viewer(qt.QMainWindow):
             h5 = model.data(
                 rootIndex, role=silx.gui.hdf5.Hdf5TreeModel.H5PY_OBJECT_ROLE
             )
-            item = model.data(
-                rootIndex, role=silx.gui.hdf5.Hdf5TreeModel.H5PY_ITEM_ROLE
-            )
-            h5files.append((h5, item._openedPath))
+            h5files.append(h5)
 
         if len(h5files) == 0:
             qt.QApplication.restoreOverrideCursor()
             return
 
         model = self.__treeview.findHdf5TreeModel()
-        for h5, filename in h5files:
-            self.__synchronizeH5pyObject(h5, filename)
+        for h5 in h5files:
+            self.refreshOpenedRoot(h5)
 
         model = self.__treeview.model()
         itemSelection = qt.QItemSelection()
@@ -308,23 +336,41 @@ class Viewer(qt.QMainWindow):
 
         qt.QApplication.restoreOverrideCursor()
 
-    def __synchronizeH5pyObject(self, h5, filename: str | None = None):
+    def refreshOpenedRoot(self, h5):
+        """Reload a root opened in the tree, through the normal close/reopen
+        lifecycle.
+
+        :attr:`sigFileAboutToBeClosed` is emitted for the root being closed,
+        then :attr:`sigFileLoaded` for the one that replaces it.
+
+        :param h5: An h5py-like root currently opened in the tree.
+        """
         model = self.__treeview.findHdf5TreeModel()
         # This is buggy right now while h5py do not allow to close a file
         # while references are still used.
         # FIXME: The architecture have to be reworked to support this feature.
         # model.synchronizeH5pyObject(h5)
 
-        if filename is None:
-            filename = f"{h5.file.filename}::{h5.name}"
         row = model.h5pyObjectRow(h5)
+        entryUrl = None
+        if row >= 0:
+            # Reuse the url the entry was opened with
+            item = model.data(
+                model.index(row, 0, qt.QModelIndex()),
+                role=silx.gui.hdf5.Hdf5TreeModel.H5PY_ITEM_ROLE,
+            )
+            entryUrl = item._openedPath
+        if entryUrl is None:
+            entryUrl = f"{h5.file.filename}::{h5.name}"
         index = self.__treeview.model().index(row, 0, qt.QModelIndex())
         paths = self.__getPathFromExpandedNodes(self.__treeview, index)
         model.removeH5pyObject(h5)
 
-        nfs_cache_refresh(os.path.dirname(os.path.realpath(filename)))
+        filePath = _get_local_file_path(entryUrl)
+        if filePath is not None:
+            nfs_cache_refresh(os.path.dirname(os.path.realpath(filePath)))
 
-        model.insertFile(filename, row)
+        model.insertFile(entryUrl, row)
         index = self.__treeview.model().index(row, 0, qt.QModelIndex())
         self.__expandNodesFromPaths(self.__treeview, index, paths)
 
@@ -468,6 +514,7 @@ class Viewer(qt.QMainWindow):
         return widget
 
     def __h5FileLoaded(self, loadedH5, filename):
+        self.sigFileLoaded.emit(loadedH5)
         self.__context.pushRecentFile(loadedH5.file.filename)
         if filename == self.__displayIt:
             self.__displayIt = None
@@ -476,12 +523,15 @@ class Viewer(qt.QMainWindow):
     def __h5FileRemoved(self, removedH5):
         self.__dataPanel.removeDatasetsFrom(removedH5)
         self.__customNxdata.removeDatasetsFrom(removedH5)
+        self.sigFileAboutToBeClosed.emit(removedH5)
         removedH5.close()
 
     def __h5FileSynchonized(self, removedH5, loadedH5):
         self.__dataPanel.replaceDatasetsFrom(removedH5, loadedH5)
         self.__customNxdata.replaceDatasetsFrom(removedH5, loadedH5)
+        self.sigFileAboutToBeClosed.emit(removedH5)
         removedH5.close()
+        self.sigFileLoaded.emit(loadedH5)
 
     def closeEvent(self, event):
         self.__context.saveSettings()
@@ -492,6 +542,7 @@ class Viewer(qt.QMainWindow):
         customModel.clear()
         hdf5Model = self.__treeview.findHdf5TreeModel()
         hdf5Model.clear()
+        super().closeEvent(event)
 
     def saveSettings(self, settings):
         """Save the window settings to this settings object
@@ -934,7 +985,7 @@ class Viewer(qt.QMainWindow):
         if len(selected) == 1:
             # Update the viewer for a single selection
             data = selected[0]
-            self.__dataPanel.setData(data)
+            self.displayData(data)
         else:
             _logger.debug("Too many data selected")
 
@@ -1049,7 +1100,7 @@ class Viewer(qt.QMainWindow):
                 action = qt.QAction(
                     "Synchronize %s" % obj.local_filename, event.source()
                 )
-                action.triggered.connect(lambda: self.__synchronizeH5pyObject(h5))
+                action.triggered.connect(lambda: self.refreshOpenedRoot(h5))
                 menu.addAction(action)
 
             if silx.io.is_group(h5) or silx.io.is_dataset(h5):

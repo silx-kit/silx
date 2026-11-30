@@ -36,7 +36,7 @@ import datetime as dt
 import itertools
 from io import BytesIO, StringIO
 import numbers
-from typing import Any, Callable, Generator, Literal
+from typing import Any, Callable, Generator, Literal, get_args
 
 
 import numpy
@@ -242,6 +242,15 @@ BackendNameLiteral = Literal["matplotlib", "mpl", "gl", "opengl", "none"]
 BackendType = (
     BackendNameLiteral | BackendBase | Iterable[BackendNameLiteral | BackendBase] | None
 )
+
+_GraphFormat = Literal["png", "svg", "pdf", "ps", "eps", "tif", "tiff", "jpeg", "jpg"]
+
+
+def _deduceGraphFormat(filename: str | StringIO | BytesIO) -> str | None:
+    """Returns the file format from the filename extension."""
+    if not isinstance(filename, str):
+        return None
+    return filename.rsplit(".")[-1].lower()
 
 
 class PlotWidget(qt.QMainWindow):
@@ -837,6 +846,33 @@ class PlotWidget(qt.QMainWindow):
         """
         self._dataRange = None
 
+    def _addItemToDataRange(self, item: items.Item) -> None:
+        """Extend the cached data range with the bounds of an added item."""
+        if self._dataRange is None or not item.isVisible():
+            return
+        bounds = item.getBounds()
+        if bounds is None:
+            return
+        if numpy.isnan(bounds).any():
+            self._invalidateDataRange()
+            return
+        xmin, xmax, ymin, ymax = bounds
+        x = self.__extendRange(self._dataRange.x, xmin, xmax)
+        y, yright = self._dataRange.y, self._dataRange.yright
+        if isinstance(item, items.YAxisMixIn) and item.getYAxis() == "right":
+            yright = self.__extendRange(yright, ymin, ymax)
+        else:
+            y = self.__extendRange(y, ymin, ymax)
+        self._dataRange = types.PlotDataRange(x=x, y=y, yright=yright)
+
+    @staticmethod
+    def __extendRange(
+        current: tuple[float, float] | None, vmin: float, vmax: float
+    ) -> tuple[float, float]:
+        if current is None:
+            return vmin, vmax
+        return min(current[0], vmin), max(current[1], vmax)
+
     def getDataRange(self) -> types.PlotDataRange:
         """
         Returns this PlotWidget's data range.
@@ -989,7 +1025,7 @@ class PlotWidget(qt.QMainWindow):
         item._setPlot(self)
         self._itemRequiresUpdate(item)
         if isinstance(item, items.DATA_ITEMS):
-            self._invalidateDataRange()  # TODO handle this automatically
+            self._addItemToDataRange(item)
 
         self._notifyContentChanged(item)
         self.sigItemAdded.emit(item)
@@ -2210,7 +2246,7 @@ class PlotWidget(qt.QMainWindow):
 
     def pan(
         self, direction: Literal["up", "down", "left", "right"], factor: float = 0.1
-    ):
+    ) -> None:
         """Pan the graph in the given direction by the given factor.
 
         Warning: Pan of right Y axis not implemented!
@@ -2222,26 +2258,24 @@ class PlotWidget(qt.QMainWindow):
         assert direction in ("up", "down", "left", "right")
         assert factor > 0.0
 
+        xMin, xMax = self._xAxis.getLimits()
+        yMin, yMax = self._yAxis.getLimits()
+        y2Min, y2Max = self._yRightAxis.getLimits()
+
         if direction in ("left", "right"):
             xFactor = factor if direction == "right" else -factor
-            xMin, xMax = self._xAxis.getLimits()
-
             xMin, xMax = _utils.applyPan(self._xAxis.getScale(), xMin, xMax, xFactor)
-            self._xAxis.setLimits(xMin, xMax)
 
         else:  # direction in ('up', 'down')
             sign = -1.0 if self._yAxis.isInverted() else 1.0
             yFactor = sign * (factor if direction == "up" else -factor)
 
-            yMin, yMax = self._yAxis.getLimits()
             yMin, yMax = _utils.applyPan(self._yAxis.getScale(), yMin, yMax, yFactor)
-            self._yAxis.setLimits(yMin, yMax)
-
-            y2Min, y2Max = self._yRightAxis.getLimits()
             y2Min, y2Max = _utils.applyPan(
                 self._yRightAxis.getScale(), y2Min, y2Max, yFactor
             )
-            self._yRightAxis.setLimits(y2Min, y2Max)
+
+        self.setLimits(xMin, xMax, yMin, yMax, y2Min, y2Max)
 
     # Active Curve/Image
 
@@ -3228,7 +3262,7 @@ class PlotWidget(qt.QMainWindow):
     def saveGraph(
         self,
         filename: str | StringIO | BytesIO,
-        fileFormat: str | None = None,
+        fileFormat: _GraphFormat | None = None,
         dpi: int | None = None,
     ) -> bool:
         """Save a snapshot of the plot.
@@ -3238,29 +3272,23 @@ class PlotWidget(qt.QMainWindow):
         The matplotlib backend supports more formats:
         "pdf", "ps", "eps", "tiff", "jpeg", "jpg".
 
-        :param filename: Destination
-        :param fileFormat:  String specifying the format
+        :param filename: Destination: either a file path, a :class:`BytesIO`
+            for binary formats or a :class:`StringIO` for "svg".
+        :param fileFormat: String specifying the format.
+            If None, it is deduced from the extension of `filename`
+            (which must then be a str).
+            If given, it takes precedence over the extension of `filename`:
+            e.g., ``saveGraph("plot.svg", fileFormat="png")`` writes a PNG file.
         :param dpi: The resolution to use or None (in dot per inches).
         :return: False if cannot save the plot, True otherwise
         """
         if fileFormat is None:
-            if not hasattr(filename, "lower"):
+            fileFormat = _deduceGraphFormat(filename)
+            if fileFormat is None:
                 _logger.warning("saveGraph cancelled, cannot define file format.")
                 return False
-            else:
-                fileFormat = (filename.split(".")[-1]).lower()
 
-        supportedFormats = (
-            "png",
-            "svg",
-            "pdf",
-            "ps",
-            "eps",
-            "tif",
-            "tiff",
-            "jpeg",
-            "jpg",
-        )
+        supportedFormats = get_args(_GraphFormat)
 
         if fileFormat not in supportedFormats:
             _logger.warning("Unsupported format %s", fileFormat)

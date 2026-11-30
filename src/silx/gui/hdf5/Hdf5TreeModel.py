@@ -38,6 +38,7 @@ from . import _utils
 from ... import io as silx_io
 from ...io._sliceh5 import DatasetSlice
 from ...io.url import DataUrl
+from ...io.utils import _get_local_file_path, _LOCAL_FILE_SCHEMES
 from ..._utils import nfs_cache_refresh as _nfs_cache_refresh
 from ..._utils import NoArgPartial as _Partial
 
@@ -638,8 +639,11 @@ class Hdf5TreeModel(qt.QAbstractItemModel):
         if node.parent is not self.__root:
             return
 
-        filename = node.obj.filename
-        self.insertFileAsync(filename, index.row(), synchronizingNode=node)
+        # Reuse the url the file was opened with
+        url = node._openedPath
+        if url is None:
+            url = node.obj.filename
+        self.insertFileAsync(url, index.row(), synchronizingNode=node)
 
     @staticmethod
     def __areH5pyObjectEqual(obj1, obj2):
@@ -745,8 +749,13 @@ class Hdf5TreeModel(qt.QAbstractItemModel):
         return len(self.__runnerSet) > 0
 
     def insertFileAsync(self, filename: str, row=-1, synchronizingNode=None):
-        if not os.path.isfile(filename):
-            raise OSError("Filename '%s' must be a file path" % filename)
+        """Load a file into the data model in a background thread.
+
+        :param filename: file path or URL (e.g., ``file.h5::/path``)
+        """
+        filePath = _get_local_file_path(filename)
+        if filePath is None and DataUrl(filename).scheme() in _LOCAL_FILE_SCHEMES:
+            raise OSError("Filename '%s' must be an existing file path" % filename)
 
         # create temporary item
         if synchronizingNode is None:
@@ -761,8 +770,8 @@ class Hdf5TreeModel(qt.QAbstractItemModel):
         else:
             item = synchronizingNode
 
-            # Only refresh NFS cache for updates
-            _nfs_cache_refresh(os.path.dirname(os.path.realpath(filename)))
+            if filePath is not None:
+                _nfs_cache_refresh(os.path.dirname(os.path.realpath(filePath)))
 
         # start loading the real one
         runnable = LoadingItemRunnable(filename, item)

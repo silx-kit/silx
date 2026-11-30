@@ -126,8 +126,6 @@ class Plot3DWidget(glu.OpenGLWidget):
         """Linear fog through the whole scene"""
 
     def __init__(self, parent=None, f=qt.Qt.Widget):
-        self._firstRender = True
-
         super().__init__(
             parent,
             alphaBufferSize=8,
@@ -374,16 +372,17 @@ class Plot3DWidget(glu.OpenGLWidget):
             self.context(), self.getDotsPerInch(), self.getDevicePixelRatio()
         )
 
-        if self._firstRender:  # TODO remove this ugly hack
-            self._firstRender = False
-            self.centerScene()
         self._updating = False
 
     def resizeGL(self, width, height):
         width *= self.getDevicePixelRatio()
         height *= self.getDevicePixelRatio()
+        firstSize = self._window.size == (0, 0)
         self._window.size = width, height
         self.viewport.size = self._window.size
+        if firstSize:
+            # The camera distance depends on the viewport size
+            self.centerScene()
         overviewWidth, overviewHeight = self.overview.size
         self.overview.origin = width - overviewWidth, height - overviewHeight
 
@@ -404,6 +403,11 @@ class Plot3DWidget(glu.OpenGLWidget):
 
         return convertArrayToQImage(image)
 
+    def _makeCurrentAndRenderPendingChanges(self):
+        self.makeCurrent()
+        if self._updating:
+            self.paintGL()
+
     def wheelEvent(self, event):
         x, y = qt.getMouseEventPosition(event)
         xpixel = x * self.getDevicePixelRatio()
@@ -412,7 +416,7 @@ class Plot3DWidget(glu.OpenGLWidget):
         event.accept()
 
         if self.eventHandler is not None and angle != 0 and self.isValid():
-            self.makeCurrent()
+            self._makeCurrentAndRenderPendingChanges()
             self.eventHandler.handleEvent("wheel", xpixel, ypixel, angle)
 
     def keyPressEvent(self, event):
@@ -471,7 +475,7 @@ class Plot3DWidget(glu.OpenGLWidget):
         event.accept()
 
         if self.eventHandler is not None and self.isValid():
-            self.makeCurrent()
+            self._makeCurrentAndRenderPendingChanges()
             self.eventHandler.handleEvent("press", xpixel, ypixel, btn)
 
     def mouseMoveEvent(self, event):
@@ -481,7 +485,7 @@ class Plot3DWidget(glu.OpenGLWidget):
         event.accept()
 
         if self.eventHandler is not None and self.isValid():
-            self.makeCurrent()
+            self._makeCurrentAndRenderPendingChanges()
             self.eventHandler.handleEvent("move", xpixel, ypixel)
 
     def mouseReleaseEvent(self, event):
@@ -492,5 +496,5 @@ class Plot3DWidget(glu.OpenGLWidget):
         event.accept()
 
         if self.eventHandler is not None and self.isValid():
-            self.makeCurrent()
+            self._makeCurrentAndRenderPendingChanges()
             self.eventHandler.handleEvent("release", xpixel, ypixel, btn)

@@ -78,6 +78,14 @@ def testErrorInInsertFilenameAsync(tmp_path, caplog, qapp_utils):
     assert "can't be read as HDF5" in caplog.records[0].getMessage()
 
 
+def testItemWithEmptyNameLoadsObject(qapp_utils):
+    """A child item with an empty name loads its HDF5 object."""
+    h5 = commonh5.File("/foo/bar/1.mock", "w")
+    dataset = h5.create_dataset("", data=numpy.arange(3))
+    root = hdf5.Hdf5Item.Hdf5Item(text="1.mock", obj=h5, parent=None)
+    assert root.child(0).obj is dataset
+
+
 @pytest.mark.usefixtures("useH5File")
 class TestHdf5TreeModel(TestCaseQt):
     def setUp(self):
@@ -191,6 +199,31 @@ class TestHdf5TreeModel(TestCaseQt):
         self.assertIsNotNone(h5File)
         h5File = None
         # delete the model
+        ref = weakref.ref(model)
+        model = None
+        self.qWaitForDestroy(ref)
+
+    def testSynchronizeObjectKeepsOpenedPath(self):
+        """Synchronize reloads the item from the url it was opened with"""
+        url = f"{self.filename}::/arrays"
+        model = hdf5.Hdf5TreeModel()
+        model.insertFile(url)
+        index = model.index(0, 0, qt.QModelIndex())
+        h5 = model.data(index, hdf5.Hdf5TreeModel.H5PY_OBJECT_ROLE)
+        self.assertEqual(h5.name, "/arrays")
+
+        model.synchronizeH5pyObject(h5)
+        self.waitAsLongAs(model.hasPendingOperations)
+        self.qapp.processEvents()
+
+        index = model.index(0, 0, qt.QModelIndex())
+        node = model.nodeFromIndex(index)
+        self.assertIsInstance(node, hdf5.Hdf5Item.Hdf5Item)
+        self.assertEqual(node._openedPath, url)
+        self.assertEqual(node.obj.name, "/arrays")
+        # delete the model
+        node = None
+        h5 = None
         ref = weakref.ref(model)
         model = None
         self.qWaitForDestroy(ref)
@@ -838,6 +871,13 @@ class TestH5Node(_TestModelBase):
         item = self.getH5ItemFromPath(model, path)
         h5node = hdf5.H5Node(item)
         return h5node
+
+    def testH5pyItem(self):
+        path = ["base.h5", "group", "dataset"]
+        item = self.getH5ItemFromPath(self.model, path)
+        h5node = hdf5.H5Node(item)
+
+        self.assertIs(h5node.h5py_item, item)
 
     def testFile(self):
         path = ["base.h5"]

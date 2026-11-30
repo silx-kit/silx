@@ -39,6 +39,8 @@ from silx.gui.utils import blockSignals
 from silx.utils.deprecation import deprecated
 import silx.utils.weakref
 
+from ._models import Permutation, Selection
+
 _logger = logging.getLogger(__name__)
 
 
@@ -195,6 +197,22 @@ class _Axis(qt.QWidget):
         name = self.axisName()
         self.setVisible(visible or name == "")
 
+    def setNamedAxisSelectorEnabled(self, enabled: bool):
+        """Enable or disable the whole axes combobox."""
+        self.__axes.setEnabled(enabled)
+
+    def setAxisNameEnabled(self, name: str, enabled: bool):
+        """Enable or disable the axis with the given name."""
+        index = self.__axes.findText(name)
+        if index < 0:
+            return
+        model = self.__axes.model()
+        if not isinstance(model, qt.QStandardItemModel):
+            return
+        item = model.item(index)
+        if item is not None:
+            item.setEnabled(enabled)
+
 
 class NumpyAxesSelector(qt.QWidget):
     """Widget to select a view from a numpy array.
@@ -226,7 +244,7 @@ class NumpyAxesSelector(qt.QWidget):
     customAxisChanged = qt.Signal(str, int)
     """Emitted when a custom axis change"""
 
-    def __init__(self, parent=None):
+    def __init__(self, parent: qt.QWidget | None = None):
         """Constructor
 
         :param parent: Parent of the widget
@@ -291,11 +309,8 @@ class NumpyAxesSelector(qt.QWidget):
         except IndexError:
             return None
 
-    def setData(self, data):
-        """Set the input data unsed by the widget.
-
-        :param numpy.ndarray data: The input data
-        """
+    def setData(self, data: numpy.ndarray | None):
+        """Set the input data used by the widget."""
         if self.__data is not None:
             # clean up
             for widget in self.__axis:
@@ -356,18 +371,18 @@ class NumpyAxesSelector(qt.QWidget):
         for a in self.__axis:
             a.label().setFixedWidth(labelWidth)
 
-    def __axisValueChanged(self, axis, value):
+    def __axisValueChanged(self, axis: _Axis, value: int):
         name = axis.axisName()
         if name in self.__customAxisNames:
             self.customAxisChanged.emit(name, value)
         else:
             self.__updateSelectedData()
 
-    def __axisNameChanged(self, axis, name):
+    def __axisNameChanged(self, axis: _Axis, name: str):
         """Called when an axis name change.
 
-        :param _Axis axis: The changed axis
-        :param str name: The new name of the axis
+        :param axis: The changed axis
+        :param name: The new name of the axis
         """
         names = [x.axisName() for x in self.__axis]
         missingName = set(self.__axisNames) - set(names) - set("")
@@ -433,46 +448,65 @@ class NumpyAxesSelector(qt.QWidget):
         # get a view with few fixed dimensions
         # with a h5py dataset, it create a copy
         # TODO we can reuse the same memory in case of a copy
-        self.__selectedData = numpy.transpose(
-            self.__data[self.selection()], permutation
-        )
+        try:
+            selectedData = numpy.transpose(self.__data[self.selection()], permutation)
+        except Exception:
+            # Reading the data can fail (e.g. a dataset needs an unavailable
+            # HDF5 filter). Show a blank of the expected shape instead of
+            # keeping the previous selection or letting the exception escape.
+            _logger.warning("Failed to read the selected data", exc_info=True)
+            selectedData = self.__createBlankData()
+        self.__selectedData = selectedData
         self.selectionChanged.emit()
 
-    def data(self):
-        """Returns the input data.
+    def __createBlankData(self) -> numpy.ndarray:
+        """Return an all-zero array with the shape of the current selection.
 
-        :rtype: Union[numpy.ndarray,None]
+        The data read failed, so the shape is computed from the dataset shape,
+        the selection and the permutation.
         """
+        shape = self.__data.shape
+        outputShape = [
+            size
+            for sel, size in zip(self.selection(), shape)
+            if not isinstance(sel, int)
+        ]
+        if self.permutation() is None:
+            return numpy.zeros(outputShape, dtype=self.__data.dtype)
+
+        return numpy.zeros(
+            tuple(outputShape[i] for i in self.permutation()), dtype=self.__data.dtype
+        )
+
+    def data(self) -> numpy.ndarray | None:
+        """Returns the input data."""
         if self.__data is None:
             return None
         else:
             return numpy.asarray(self.__data)
 
-    def selectedData(self):
-        """Returns the output data.
+    def selectedData(self) -> numpy.ndarray | None:
+        """Returns the selected data.
 
         This is equivalent to::
 
           numpy.transpose(self.data()[self.selection()], self.permutation())
 
-        :rtype: Union[numpy.ndarray,None]
         """
         if self.__selectedData is None:
             return None
         else:
             return numpy.asarray(self.__selectedData)
 
-    def permutation(self):
+    def permutation(self) -> Permutation:
         """Returns the axes permutation to convert data subset to selected data.
 
-        If permutation cannot be computer, it returns None.
-
-        :rtype: Union[List[int],None]
+        If permutation cannot be computed, it returns None.
         """
         if self.__data is None:
             return None
         else:
-            indices = []
+            indices: list[int] = []
             for name in self.__axisNames:
                 index = 0
                 for axis in self.__axis:
@@ -486,11 +520,8 @@ class NumpyAxesSelector(qt.QWidget):
                     return None
             return tuple(indices)
 
-    def selection(self):
-        """Returns the selection tuple used to slice the data.
-
-        :rtype: tuple
-        """
+    def selection(self) -> Selection:
+        """Returns the selection tuple used to slice the data."""
         if self.__data is None:
             return tuple()
         else:
@@ -501,17 +532,17 @@ class NumpyAxesSelector(qt.QWidget):
                 ]
             )
 
-    def setSelection(self, selection, permutation=None):
+    def setSelection(self, selection: Selection, permutation: Permutation = None):
         """Set the selection along each dimension.
 
         tuple returned by :meth:`selection` can be provided as input,
         provided that it is for the same the number of axes and
         the same number of dimensions of the data.
 
-        :param List[Union[int,slice,None]] selection:
+        :param selection:
             The selection tuple with as one element for each dimension of the data.
             If an element is None, then the whole dimension is selected.
-        :param  Union[List[int],None] permutation:
+        :param permutation:
             The data axes indices to transpose.
             If not given, no permutation is applied
         :raise ValueError:
@@ -590,15 +621,28 @@ class NumpyAxesSelector(qt.QWidget):
             self.customAxisChanged.emit(name, value)
         self.__updateSelectedData()
 
-    def setNamedAxesSelectorVisibility(self, visible):
+    def setNamedAxesSelectorVisibility(self, visible: bool):
         """Show or hide the combo-boxes allowing to map the plot axes
         to the data dimension.
-
-        :param visible: Boolean
         """
         self.__namedAxesVisibility = visible
         for axis in self.__axis:
             axis.setNamedAxisSelectorVisibility(visible)
+
+    def setNamedAxisEnabled(self, name: str, enabled: bool):
+        """Enable or disable the axis with the given name for every dimension.
+
+        :param name: Name of the axis, as set with :meth:`setAxisNames`
+
+        Call this after :meth:`setData` and :meth:`setAxisNames`,
+        as those rebuild the combo-boxes.
+        """
+        for axis in self.__axis:
+            axis.setAxisNameEnabled(name, enabled)
+
+    def setNamedAxisSelectorEnabled(self, dimension: int, enabled: bool):
+        """Enable or disable the axes combo-box of one dimension."""
+        self.__axis[dimension].setNamedAxisSelectorEnabled(enabled)
 
     def getIndicesOfNamedAxes(self) -> dict[str, int]:
         result: dict[str, int] = {}

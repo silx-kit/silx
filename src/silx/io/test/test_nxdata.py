@@ -200,14 +200,7 @@ class TestNXdata:
             assert not nxd.is_scatter
             assert not nxd.is_x_y_value_scatter
             assert nxd.interpretation == "spectrum"
-            assert nxd.get_axis_errors("energy").shape == (10,)
-            # test getting axis errors by long_name
-            assert numpy.array_equal(
-                nxd.get_axis_errors("Calibrated energy"), nxd.get_axis_errors("energy")
-            )
-            assert numpy.array_equal(
-                nxd.get_axis_errors(b"Calibrated energy"), nxd.get_axis_errors("energy")
-            )
+            assert nxd.axes_errors[3].shape == (10,)
 
     def test2DRegularImage(self, tmp_path):
         with h5py.File(tmp_path / "nxdata_2D_regular_image.h5", "w") as h5f:
@@ -335,6 +328,39 @@ class TestNXdata:
             assert not nxd.is_x_y_value_scatter
             assert nxd.interpretation == "image"
 
+    def testDefaultSliceSelection(self, tmp_path):
+        with h5py.File(tmp_path / "nxdata_default_slice.h5", "w") as h5f:
+            group = h5f.create_group("data")
+            group.attrs["NX_class"] = "NXdata"
+            group.attrs["signal"] = "signal"
+            group.attrs["axes"] = numpy.array(["z", "channel", "x"], dtype=text_dtype)
+            group.attrs["default_slice"] = numpy.array(
+                [".", "difference", "."], dtype=text_dtype
+            )
+            group.create_dataset(
+                "signal", data=numpy.arange(2 * 3 * 4).reshape(2, 3, 4)
+            )
+            group.create_dataset("z", data=numpy.arange(2))
+            group.create_dataset(
+                "channel",
+                data=numpy.array(
+                    ["threshold_1", "threshold_2", "difference"],
+                    dtype=h5py.string_dtype("utf-8"),
+                ),
+            )
+            group.create_dataset("x", data=numpy.arange(4))
+
+            assert nxdata.is_valid_nxdata(group)
+
+            nxd = nxdata.NXdata(group)
+
+            assert nxd.get_default_slice_selection(expected_n_dims=2) == (
+                slice(None),
+                2,
+                slice(None),
+            )
+            assert nxd.get_default_slice_selection(expected_n_dims=1) is None
+
     @pytest.mark.parametrize("interpretation", ("rgb-image", "rgba-image"))
     @pytest.mark.parametrize("nchannels", (3, 4))
     def testRGBAImage(self, tmp_path, interpretation, nchannels):
@@ -392,7 +418,7 @@ class TestNXdata:
             assert nxd.axes_names == ["x"]
             assert nxd.axes_dataset_names == ["x"]
             assert nxd.errors is not None
-            assert nxd.get_axis_errors("x").shape == (128,)
+            assert nxd.axes_errors[0].shape == (128,)
             assert nxd.is_scatter
             assert not nxd.is_x_y_value_scatter
             assert nxd.interpretation is None
@@ -417,8 +443,8 @@ class TestNXdata:
             assert nxd.axes_dataset_names
             assert nxd.axes_names
             assert nxd.axes_dataset_names == ["x", "y"]
-            assert nxd.get_axis_errors("x").shape == (128,)
-            assert nxd.get_axis_errors("y").shape == (128,)
+            assert nxd.axes_errors[0].shape == (128,)
+            assert nxd.axes_errors[1].shape == (128,)
             assert len(nxd.axes) == 2
             assert nxd.errors is None
             assert nxd.is_scatter
@@ -843,11 +869,11 @@ def test_get_axis_errors(tmp_path):
         )
 
         nxd = nxdata.NXdata(nxdata_grp)
-        assert nxd.get_axis_errors("x") is None
-        # Check long_name works
-        assert nxd.get_axis_errors("Y") == y_errors
+        axes_errors = nxd.axes_errors
+        assert axes_errors[0] is None
+        assert axes_errors[1] == y_errors
         # Check good indices are applied
-        numpy.testing.assert_equal(nxd.get_axis_errors("z"), z_dset_errors[1:3])
+        numpy.testing.assert_equal(axes_errors[2], z_dset_errors[1:3])
 
 
 def test_valid_scale_types(tmp_path):

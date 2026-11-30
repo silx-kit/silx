@@ -28,6 +28,7 @@ __license__ = "MIT"
 __date__ = "03/01/2019"
 
 
+import gc
 import unittest
 import numpy
 import pytest
@@ -39,8 +40,9 @@ from silx.gui.utils.testutils import SignalListener
 from silx.gui.utils.testutils import TestCaseQt
 
 from silx.gui import qt
+from silx.gui.qt.inspect import isValid
 from silx.gui.plot import PlotWidget
-from silx.gui.plot.items import BoundingRect, XAxisExtent, YAxisExtent, Axis
+from silx.gui.plot.items import BoundingRect, Curve, XAxisExtent, YAxisExtent, Axis
 from silx.gui.colors import Colormap
 
 from .utils import PlotWidgetTestCase
@@ -2158,3 +2160,57 @@ def testDataToPixelOutsideValidRange(qapp, plotWidget: PlotWidget):
 
     plotWidget.getXAxis().setScale("log")
     assert plotWidget.dataToPixel(0, 0) is None
+
+
+@pytest.mark.parametrize("direction", ("left", "right", "up", "down"))
+def test_pan_keeps_limits_constraints(qapp, plotWidget: PlotWidget, direction: str):
+    plotWidget.getXAxis().setLimitsConstraints(0, 10)
+    plotWidget.getYAxis().setLimitsConstraints(0, 10)
+    plotWidget.setLimits(0, 10, 0, 10)
+
+    plotWidget.pan(direction, factor=0.5)
+
+    assert plotWidget.getXAxis().getLimits() == (0, 10)
+    assert plotWidget.getYAxis().getLimits() == (0, 10)
+
+
+def test_mpl_replot_with_widget_deleted_during_draw(qapp: qt.QApplication) -> None:
+    parents = [qt.QWidget()]
+    plotWidget = PlotWidget(parent=parents[0], backend="mpl")
+    plotWidget.addCurve(x=(0, 1, 2), y=(0, 1, 2))
+
+    def deleteParent(event: object) -> None:
+        # Delete the parent (and with it the plot widget) in the middle of the draw,
+        # like the garbage collector can do.
+        parents.clear()
+        gc.collect()
+
+    plotWidget.getWidgetHandle().mpl_connect("draw_event", deleteParent)
+
+    # This is the actual test: matplotlib calls `self.update()` on the deleted widget
+    # at the end of its draw. Without the fix, this raises
+    # `RuntimeError: wrapped C/C++ object of type BackendMatplotlibQt has been deleted`.
+    plotWidget.replot()
+    qapp.processEvents()
+
+    # Make sure the widget was really deleted during the draw
+    assert not isValid(plotWidget)
+
+
+def test_data_range_ignores_added_hidden_item(qapp: qt.QApplication) -> None:
+    """Adding a hidden item does not change the data range."""
+    plot = PlotWidget(backend="none")
+    plot.addCurve((0, 1), (0, 1), legend="visible")
+    # The data range is now cached
+    assert plot.getDataRange().x == (0, 1)
+
+    hidden = Curve()
+    hidden.setData((0, 100), (0, 100))
+    hidden.setVisible(False)
+    plot.addItem(hidden)
+
+    # The hidden curve does not extend the cached data range
+    assert plot.getDataRange() == plot._computeDataRange()
+    assert plot.getDataRange().x == (0, 1)
+    plot.setAttribute(qt.Qt.WA_DeleteOnClose)
+    plot.close()
