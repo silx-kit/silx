@@ -9,6 +9,8 @@ from silx.gui.utils.testutils import qWaitForWindowExposedAndActivate
 from silx.gui.plot import PlotWindow, Plot1D, Plot2D, Profile
 from silx.gui.plot.backends.BackendMatplotlib import BackendMatplotlibQt
 from silx.gui.plot.StackView import StackView
+from silx.gui.plot import items
+from silx.gui.plot.tools.profile import core
 from silx.gui.plot.tools.profile import rois
 from silx.gui.plot.tools.profile import editors
 from silx.gui.plot.items import roi as roi_items
@@ -520,6 +522,82 @@ def test_profile_window_uses_the_plot_backend(qWidgetFactory, qapp_utils, window
 
     profilePlot = roi.getProfileWindow().getCurrentPlotWidget()
     assert type(profilePlot.getBackend()) is Backend
+
+
+def test_image_profile_is_not_recomputed_on_limits_change(qWidgetFactory, qapp_utils):
+    plot = qWidgetFactory(Plot2D)
+    plot.addImage(numpy.arange(100).reshape(10, 10))
+    manager = plot.getProfileToolbar().getProfileManager()
+
+    roi = rois.ProfileImageHorizontalLineROI()
+    roi.setPosition(5)
+    manager.getRoiManager().addRoi(roi)
+    qapp_utils.waitAsLongAs(manager.hasPendingOperations)
+    computed = manager._computedProfiles
+
+    plot.getXAxis().setLimits(2, 8)
+    plot.getYAxis().setLimits(2, 8)
+    qapp_utils.waitAsLongAs(manager.hasPendingOperations)
+    assert manager._computedProfiles == computed
+
+
+def test_scatter_profile_follows_the_limits_it_spans(qWidgetFactory, qapp_utils):
+    plot = qWidgetFactory(silx_plot.PlotWidget)
+    plot.addScatter((0, 1, 1, 0), (0, 0, 1, 1), (0, 1, 2, 3))
+    profileManager = manager.ProfileManager(plot, plot)
+    profileManager.setItemType(scatter=True)
+    profileManager.setPlotItem(plot.getScatter())
+    roiManager = profileManager.getRoiManager()
+
+    roi = rois.ProfileScatterHorizontalLineROI(parent=roiManager)
+    roi.setPosition(0.5)
+    roiManager.addRoi(roi)
+    qapp_utils.waitAsLongAs(profileManager.hasPendingOperations)
+
+    def computedOnLimitsChange(axis, vmin, vmax):
+        computed = profileManager._computedProfiles
+        axis.setLimits(vmin, vmax)
+        qapp_utils.waitAsLongAs(profileManager.hasPendingOperations)
+        return profileManager._computedProfiles - computed
+
+    assert computedOnLimitsChange(plot.getXAxis(), 0.1, 0.9) == 1
+    assert computedOnLimitsChange(plot.getYAxis(), 0.1, 0.9) == 0
+    roiManager.removeRoi(roi)
+    assert computedOnLimitsChange(plot.getXAxis(), 0.2, 0.8) == 0
+
+
+def test_custom_profile_follows_the_limits(qWidgetFactory, qapp_utils):
+    class LimitsROI(roi_items.HorizontalLineROI, core.ProfileRoiMixIn):
+        ITEM_KIND = items.ImageBase
+
+        def __init__(self, parent=None):
+            roi_items.HorizontalLineROI.__init__(self, parent=parent)
+            core.ProfileRoiMixIn.__init__(self, parent=parent)
+
+        def computeProfile(self, item):
+            vmin, vmax = item.getPlot().getXAxis().getLimits()
+            return core.CurveProfileData(
+                coords=numpy.array([vmin, vmax]),
+                profile=numpy.array([0.0, 1.0]),
+                title="",
+                xLabel="",
+                yLabel="",
+            )
+
+    plot = qWidgetFactory(Plot2D)
+    plot.addImage(numpy.arange(100).reshape(10, 10))
+    manager = plot.getProfileToolbar().getProfileManager()
+
+    roi = LimitsROI()
+    roi.setPosition(5)
+    manager.getRoiManager().addRoi(roi)
+    qapp_utils.waitAsLongAs(manager.hasPendingOperations)
+
+    for axis in (plot.getXAxis(), plot.getYAxis()):
+        computed = manager._computedProfiles
+        axis.setLimits(2, 8)
+        qapp_utils.waitAsLongAs(manager.hasPendingOperations)
+        assert manager._computedProfiles == computed + 1
 
 
 @pytest.mark.parametrize("with_mask", (True, False))

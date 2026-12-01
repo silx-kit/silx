@@ -90,6 +90,12 @@ class ProfileRoiMixIn:
     ITEM_KIND = None
     """Define the plot item which can be used with this profile ROI"""
 
+    LIMITS_AXES = ("x", "y")
+    """Plot axes ("x", "y") whose limits the profile depends on.
+
+    The profile is recomputed when the limits of one of these axes change.
+    """
+
     sigProfilePropertyChanged = qt.Signal()
     """Emitted when a property of this profile have changed"""
 

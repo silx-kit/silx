@@ -221,6 +221,7 @@ class _DefaultImageProfileRoiMixIn(core.ProfileRoiMixIn):
     """Provide common behavior for silx default image profile ROI."""
 
     ITEM_KIND = items.ImageBase
+    LIMITS_AXES = ()
 
     def __init__(self, parent=None):
         core.ProfileRoiMixIn.__init__(self, parent=parent)
@@ -703,6 +704,7 @@ class _DefaultScatterProfileRoiMixIn(core.ProfileRoiMixIn):
     """Provide common behavior for silx default scatter profile ROI."""
 
     ITEM_KIND = items.Scatter
+    LIMITS_AXES = ()
 
     def __init__(self, parent=None):
         core.ProfileRoiMixIn.__init__(self, parent=parent)
@@ -830,6 +832,7 @@ class ProfileScatterHorizontalLineROI(
 
     ICON = "shape-horizontal"
     NAME = "horizontal line profile"
+    LIMITS_AXES = ("x",)
 
     def __init__(self, parent=None):
         roi_items.HorizontalLineROI.__init__(self, parent=parent)
@@ -843,6 +846,7 @@ class ProfileScatterVerticalLineROI(
 
     ICON = "shape-vertical"
     NAME = "vertical line profile"
+    LIMITS_AXES = ("y",)
 
     def __init__(self, parent=None):
         roi_items.VerticalLineROI.__init__(self, parent=parent)
@@ -895,6 +899,7 @@ class _DefaultScatterProfileSliceRoiMixIn(core.ProfileRoiMixIn):
     """Default ROI to allow to slice in the scatter data."""
 
     ITEM_KIND = items.Scatter
+    LIMITS_AXES = ()
 
     def __init__(self, parent=None):
         core.ProfileRoiMixIn.__init__(self, parent=parent)
