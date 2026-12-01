@@ -538,8 +538,8 @@ class ProfileManager(qt.QObject):
         new created ones"""
 
         # Listen to plot limits changed
-        plot.getXAxis().sigLimitsChanged.connect(self.requestUpdateAllProfile)
-        plot.getYAxis().sigLimitsChanged.connect(self.requestUpdateAllProfile)
+        plot.getXAxis().sigLimitsChanged.connect(self.__xLimitsChanged)
+        plot.getYAxis().sigLimitsChanged.connect(self.__yLimitsChanged)
 
         roiManager.sigInteractiveModeFinished.connect(self.__interactionFinished)
         roiManager.sigInteractiveRoiCreated.connect(self.__roiCreated)
@@ -822,6 +822,17 @@ class ProfileManager(qt.QObject):
         """Request to update the profile of all the managed ROIs."""
         for roi in self._rois:
             self.requestUpdateProfile(roi)
+
+    def __xLimitsChanged(self):
+        self.__limitsChanged("x")
+
+    def __yLimitsChanged(self):
+        self.__limitsChanged("y")
+
+    def __limitsChanged(self, axis: str):
+        for roi in self._rois:
+            if axis in roi.LIMITS_AXES:
+                self.requestUpdateProfile(roi)
 
     def requestUpdateProfile(self, profileRoi):
         """Request to update a specific profile ROI.
