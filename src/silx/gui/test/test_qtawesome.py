@@ -4,6 +4,7 @@ import gc
 
 from silx.gui import qt
 from silx.gui import _qtawesome
+from silx.gui.qt import inspect as qtinspect
 
 
 def test_icon_follows_palette_change(qWidgetFactory):
@@ -58,5 +59,21 @@ def test_icon_parent_deleted(qapp):
     icon = _qtawesome.icon("fa5s.square", parent=action)
     del action
     gc.collect()
+
+    assert not icon.pixmap(32, 32).toImage().isNull()
+
+
+def test_icon_parent_cpp_deleted(qapp):
+    """Test that the icon renders once the parent C++ object is deleted
+
+    The parent Python wrapper is kept alive.
+    """
+    widget = qt.QWidget()
+    button = qt.QPushButton(widget)
+    icon = _qtawesome.icon("fa5s.square", parent=button)
+
+    widget.deleteLater()
+    qapp.sendPostedEvents(None, qt.QEvent.DeferredDelete)
+    assert not qtinspect.isValid(button)
 
     assert not icon.pixmap(32, 32).toImage().isNull()
