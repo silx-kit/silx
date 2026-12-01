@@ -66,7 +66,6 @@ import enum
 import logging
 
 import numpy
-import qtawesome
 
 from .. import qt
 from .. import utils
@@ -79,6 +78,7 @@ from silx.gui.widgets.FloatEdit import FloatEdit
 import weakref
 from silx.math.combo import min_max
 from silx.gui.plot import items
+from silx.gui import _qtawesome
 from silx.gui import icons
 from silx.gui.qt import inspect as qtinspect
 from silx.gui.widgets.ColormapNameComboBox import ColormapNameComboBox
@@ -925,7 +925,9 @@ class ColormapDialog(qt.QDialog):
         )
         self._reverseColormapButton = qt.QToolButton(parent=self)
         self._reverseColormapButton.setText("Reverse")
-        self._reverseColormapButton.setIcon(qtawesome.icon("ph.shuffle-simple"))
+        self._reverseColormapButton.setIcon(
+            _qtawesome.icon("ph.shuffle-simple", parent=self._reverseColormapButton)
+        )
         self._reverseColormapButton.setToolButtonStyle(qt.Qt.ToolButtonTextBesideIcon)
         self._reverseColormapButton.setToolTip("Reverse the colormap colors")
         self._reverseColormapButton.setCheckable(True)
