@@ -35,4 +35,7 @@ class _PaletteColor:
 def icon(*names, parent, **kwargs):
     if "animation" in kwargs:
         raise NotImplementedError("'animation' argument is not supported")
-    return qtawesome.icon(*names, animation=_PaletteColor(parent), **kwargs)
+    icon = qtawesome.icon(*names, animation=_PaletteColor(parent), **kwargs)
+    # _PaletteColor instance is used as cache key: prevent the cache to ever grow
+    qtawesome.reset_cache()
+    return icon
