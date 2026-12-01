@@ -460,6 +460,44 @@ def test_outdated_profile_is_not_displayed(qWidgetFactory, qapp_utils):
     assert profilePlot.getGraphTitle() == "sum"
 
 
+def test_profile_is_displayed_while_a_newer_one_is_computed(qWidgetFactory, qapp_utils):
+    computed = threading.Event()
+    release = threading.Event()
+
+    class SlowROI(rois.ProfileImageHorizontalLineROI):
+        def computeProfile(self, item):
+            if item.getData(copy=False)[0, 0] == 2:
+                release.wait(10)
+            profile = super().computeProfile(item)
+            computed.set()
+            return profile
+
+    plot = qWidgetFactory(Plot2D)
+    plot.addImage(numpy.zeros((10, 10)))
+    image = plot.getImage()
+    manager = plot.getProfileToolbar().getProfileManager()
+    roi = SlowROI()
+    roi.setPosition(5)
+    manager.getRoiManager().addRoi(roi)
+    qapp_utils.waitAsLongAs(manager.hasPendingOperations)
+
+    def displayed():
+        curve = roi.getProfileWindow().getCurrentPlotWidget().getAllCurves()[0]
+        return curve.getYData()[0]
+
+    computed.clear()
+    image.setData(numpy.ones((10, 10)))
+    assert computed.wait(10)
+    # Request a new profile before the computed one is displayed
+    image.setData(numpy.full((10, 10), 2))
+    try:
+        qapp_utils.waitAsLongAs(lambda: displayed() != 1)
+    finally:
+        release.set()
+    qapp_utils.waitAsLongAs(manager.hasPendingOperations)
+    assert displayed() == 2
+
+
 @pytest.mark.parametrize("with_mask", (True, False))
 def testProfile1D(qWidgetFactory, with_mask, qapp_utils):
     """Test that the profile plot associated to a Plot2D is a 1D plot and that mask is take into account.
