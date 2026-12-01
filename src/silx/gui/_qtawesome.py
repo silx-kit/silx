@@ -3,6 +3,7 @@ import weakref
 import qtawesome
 
 from . import qt
+from .qt import inspect as qtinspect
 
 
 class _PaletteColor:
@@ -16,7 +17,7 @@ class _PaletteColor:
 
     def setup(self, icon_painter, painter: qt.QPainter, rect: qt.QRect) -> None:
         parent = self._parent_ref()
-        if parent is None:
+        if parent is None or not qtinspect.isValid(parent):
             return
 
         if isinstance(parent, qt.QWidget):
