@@ -498,6 +498,33 @@ def test_profile_is_displayed_while_a_newer_one_is_computed(qWidgetFactory, qapp
     assert displayed() == 2
 
 
+def test_closed_profile_window_stays_closed(qWidgetFactory, qapp_utils):
+    started = threading.Event()
+    release = threading.Event()
+
+    class SlowROI(rois.ProfileImageHorizontalLineROI):
+        def computeProfile(self, item):
+            if item.getData(copy=False)[0, 0] == 1:
+                started.set()
+                release.wait(10)
+            return super().computeProfile(item)
+
+    plot = qWidgetFactory(Plot2D)
+    plot.addImage(numpy.zeros((10, 10)))
+    manager = plot.getProfileToolbar().getProfileManager()
+    roi = SlowROI()
+    roi.setPosition(5)
+    manager.getRoiManager().addRoi(roi)
+    qapp_utils.waitAsLongAs(manager.hasPendingOperations)
+
+    plot.getImage().setData(numpy.ones((10, 10)))
+    assert started.wait(10)
+    roi.getProfileWindow().close()
+    release.set()
+    qapp_utils.waitAsLongAs(manager.hasPendingOperations)
+    assert roi.getProfileWindow() is None
+
+
 @pytest.mark.parametrize("with_mask", (True, False))
 def testProfile1D(qWidgetFactory, with_mask, qapp_utils):
     """Test that the profile plot associated to a Plot2D is a 1D plot and that mask is take into account.

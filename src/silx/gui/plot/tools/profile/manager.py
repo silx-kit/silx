@@ -781,6 +781,7 @@ class ProfileManager(qt.QObject):
 
     def __removeProfile(self, profileRoi):
         """Remove a ROI from the manager."""
+        self.__outdatedRequests[profileRoi] = self.__requestCount
         window = self._disconnectProfileWindow(profileRoi)
         if window is not None:
             geometry = window.geometry()
