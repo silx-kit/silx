@@ -986,8 +986,6 @@ class AbstractDataFileDialog(qt.QDialog):
         if index.model() is self.__dataModel:
             path = os.path.dirname(self.__h5.file.filename)
             self.__closeFile()
-            index = self.__fileModel.index(path)
-            self.__browser.setRootIndex(index)
             self.__browser.selectIndex(qt.QModelIndex())
             self.__fileModel_setRootPath(path)
             self.__updatePath()
@@ -1141,6 +1139,9 @@ class AbstractDataFileDialog(qt.QDialog):
             self.__errorWhileLoadingFile = filename, e.args[0]
             return False
         else:
+            # The view no longer shows the last requested directory
+            self.__directoryLoadedFilter = ""
+            self.__processing = False
             self.__fileDirectoryAction.setEnabled(True)
             self.__parentFileDirectoryAction.setEnabled(True)
             self.__dataModel.insertH5pyObject(self.__h5)
