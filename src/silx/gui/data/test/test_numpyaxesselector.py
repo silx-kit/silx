@@ -25,126 +25,91 @@ __authors__ = ["V. Valls"]
 __license__ = "MIT"
 __date__ = "29/01/2018"
 
-import os
-import tempfile
-from contextlib import contextmanager
-
+import h5py
 import numpy
+import pytest
 
 from silx.gui.data.NumpyAxesSelector import NumpyAxesSelector
 from silx.gui.utils.testutils import SignalListener
-from silx.gui.utils.testutils import TestCaseQt
-
-import h5py
 
 
-class TestNumpyAxesSelector(TestCaseQt):
-    def test_creation(self):
-        data = numpy.arange(3 * 3 * 3)
-        data = data.reshape(3, 3, 3)
-        widget = NumpyAxesSelector()
-        widget.setVisible(True)
+@pytest.fixture
+def selector(qapp):
+    widget = NumpyAxesSelector()
+    yield widget
+    widget.close()
+    widget.deleteLater()
+    qapp.processEvents()
 
-    def test_none(self):
-        data = numpy.arange(3 * 3 * 3)
-        widget = NumpyAxesSelector()
-        widget.setData(data)
-        widget.setData(None)
-        result = widget.selectedData()
-        self.assertIsNone(result)
 
-    def test_output_samedim(self):
-        data = numpy.arange(3 * 3 * 3)
-        data = data.reshape(3, 3, 3)
-        expectedResult = data
+def test_creation(selector):
+    selector.setVisible(True)
 
-        widget = NumpyAxesSelector()
-        widget.setAxisNames(["x", "y", "z"])
-        widget.setData(data)
-        result = widget.selectedData()
-        self.assertTrue(numpy.array_equal(result, expectedResult))
 
-    def test_output_moredim(self):
-        data = numpy.arange(3 * 3 * 3 * 3)
-        data = data.reshape(3, 3, 3, 3)
-        expectedResult = data
+def test_none(selector):
+    selector.setData(numpy.arange(3 * 3 * 3))
+    selector.setData(None)
+    assert selector.selectedData() is None
 
-        widget = NumpyAxesSelector()
-        widget.setAxisNames(["x", "y", "z", "boum"])
-        widget.setData(data[0])
-        result = widget.selectedData()
-        self.assertIsNone(result)
-        widget.setData(data)
-        result = widget.selectedData()
-        self.assertTrue(numpy.array_equal(result, expectedResult))
 
-    def test_output_lessdim(self):
-        data = numpy.arange(3 * 3 * 3)
-        data = data.reshape(3, 3, 3)
-        expectedResult = data[0]
+def test_output_samedim(selector):
+    data = numpy.arange(3 * 3 * 3).reshape(3, 3, 3)
 
-        widget = NumpyAxesSelector()
-        widget.setAxisNames(["y", "x"])
-        widget.setData(data)
-        result = widget.selectedData()
-        self.assertTrue(numpy.array_equal(result, expectedResult))
+    selector.setAxisNames(["x", "y", "z"])
+    selector.setData(data)
+    assert numpy.array_equal(selector.selectedData(), data)
 
-    def test_output_1dim(self):
-        data = numpy.arange(3 * 3 * 3)
-        data = data.reshape(3, 3, 3)
-        expectedResult = data[0, 0, 0]
 
-        widget = NumpyAxesSelector()
-        widget.setData(data)
-        result = widget.selectedData()
-        self.assertTrue(numpy.array_equal(result, expectedResult))
+def test_output_moredim(selector):
+    data = numpy.arange(3 * 3 * 3 * 3).reshape(3, 3, 3, 3)
 
-    @contextmanager
-    def h5_temporary_file(self):
-        # create tmp file
-        fd, tmp_name = tempfile.mkstemp(suffix=".h5")
-        os.close(fd)
-        data = numpy.arange(3 * 3 * 3)
-        data = data.reshape(3, 3, 3)
-        # create h5 data
-        h5file = h5py.File(tmp_name, "w")
+    selector.setAxisNames(["x", "y", "z", "boum"])
+    selector.setData(data[0])
+    assert selector.selectedData() is None
+    selector.setData(data)
+    assert numpy.array_equal(selector.selectedData(), data)
+
+
+def test_output_lessdim(selector):
+    data = numpy.arange(3 * 3 * 3).reshape(3, 3, 3)
+
+    selector.setAxisNames(["y", "x"])
+    selector.setData(data)
+    assert numpy.array_equal(selector.selectedData(), data[0])
+
+
+def test_output_1dim(selector):
+    data = numpy.arange(3 * 3 * 3).reshape(3, 3, 3)
+
+    selector.setData(data)
+    assert numpy.array_equal(selector.selectedData(), data[0, 0, 0])
+
+
+def test_h5py_dataset(selector, tmp_path):
+    data = numpy.arange(3 * 3 * 3).reshape(3, 3, 3)
+    with h5py.File(tmp_path / "data.h5", "w") as h5file:
         h5file["data"] = data
-        yield h5file
-        # clean up
-        h5file.close()
-        os.unlink(tmp_name)
+        selector.setData(h5file["data"])
+        selector.setAxisNames(["y", "x"])
+        assert numpy.array_equal(selector.selectedData(), data[0])
 
-    def test_h5py_dataset(self):
-        with self.h5_temporary_file() as h5file:
-            dataset = h5file["data"]
-            expectedResult = dataset[0]
 
-            widget = NumpyAxesSelector()
-            widget.setData(dataset)
-            widget.setAxisNames(["y", "x"])
-            result = widget.selectedData()
-            self.assertTrue(numpy.array_equal(result, expectedResult))
+def test_data_event(selector):
+    listener = SignalListener()
+    selector.dataChanged.connect(listener)
+    selector.setData(numpy.arange(3 * 3 * 3))
+    selector.setData(None)
+    assert listener.callCount() == 2
 
-    def test_data_event(self):
-        data = numpy.arange(3 * 3 * 3)
-        widget = NumpyAxesSelector()
-        listener = SignalListener()
-        widget.dataChanged.connect(listener)
-        widget.setData(data)
-        widget.setData(None)
-        self.assertEqual(listener.callCount(), 2)
 
-    def test_selected_data_event(self):
-        data = numpy.arange(3 * 3 * 3)
-        data = data.reshape(3, 3, 3)
-        widget = NumpyAxesSelector()
-        listener = SignalListener()
-        widget.selectionChanged.connect(listener)
-        widget.setData(data)
-        widget.setAxisNames(["x"])
-        widget.setData(None)
-        self.assertEqual(listener.callCount(), 3)
-        listener.clear()
+def test_selected_data_event(selector):
+    data = numpy.arange(3 * 3 * 3).reshape(3, 3, 3)
+    listener = SignalListener()
+    selector.selectionChanged.connect(listener)
+    selector.setData(data)
+    selector.setAxisNames(["x"])
+    selector.setData(None)
+    assert listener.callCount() == 3
 
 
 def test_selection_read_failure_discards_previous_data(tmp_path):
