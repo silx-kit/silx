@@ -1,6 +1,6 @@
 from typing import TYPE_CHECKING
+from silx.gui import _qtawesome
 from silx.gui import qt
-import qtawesome
 from .PlotToolButton import PlotToolButton
 
 if TYPE_CHECKING:
@@ -13,7 +13,7 @@ class PlotOptionButton(PlotToolButton):
     def __init__(self, parent: qt.QWidget | None = None):
         super().__init__(parent)
 
-        self.setIcon(qtawesome.icon("mdi6.menu"))
+        self.setIcon(_qtawesome.icon("mdi6.menu", parent=self))
 
         self._menu = qt.QMenu(self)
         self._menu.aboutToShow.connect(self._customControlButtonMenu)

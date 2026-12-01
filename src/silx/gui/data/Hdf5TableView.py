@@ -35,8 +35,8 @@ import os.path
 import logging
 import h5py
 import numpy
-import qtawesome
 
+from silx.gui import _qtawesome
 from silx.gui import qt
 import silx.io
 from silx.io import h5link_utils
@@ -600,8 +600,11 @@ class _CopyableQLineEdit(qt.QWidget):
 
         self.setLayout(qt.QHBoxLayout())
         self.layout().addWidget(self._qLineEdit)
-        self._button = qt.QPushButton(
-            icon=qtawesome.icon("mdi6.content-copy", active="mdi6.check")
+        self._button = qt.QPushButton()
+        self._button.setIcon(
+            _qtawesome.icon(
+                "mdi6.content-copy", active="mdi6.check", parent=self._button
+            )
         )
         self._button.setFlat(True)
         self.layout().addWidget(self._button)
