@@ -153,3 +153,62 @@ def test_selection_read_failure_discards_previous_data(tmp_path):
         assert selected is not None
         assert selected.shape == (4, 4)
         assert selected.sum() == 0
+
+
+def test_apply_selection_matches_selected_data(selector):
+    data = numpy.arange(3 * 4 * 5).reshape(3, 4, 5)
+    selector.setData(data)
+    selector.setAxisNames(["y", "x"])
+    selector.setSelection((1, slice(None), slice(None)), permutation=(1, 0))
+    result = selector.applySelection(data)
+    assert numpy.array_equal(result, selector.selectedData())
+    assert numpy.array_equal(result, data[1].T)
+
+
+def test_apply_selection_other_array(selector):
+    data = numpy.arange(3 * 4 * 5).reshape(3, 4, 5)
+    errors = data.astype(numpy.float32) / 2
+    selector.setData(data)
+    selector.setAxisNames(["y", "x"])
+    selector.setSelection((2, slice(None), slice(None)), permutation=(1, 0))
+    result = selector.applySelection(errors)
+    assert result.dtype == errors.dtype
+    assert numpy.array_equal(result, errors[2].T)
+
+
+def test_apply_selection_none(selector):
+    # No data in the selector: no permutation can be computed
+    assert selector.applySelection(numpy.arange(3)) is None
+    selector.setData(numpy.arange(3 * 3).reshape(3, 3))
+    selector.setAxisNames(["y"])
+    assert selector.applySelection(None) is None
+
+
+def test_apply_selection_does_not_emit(selector):
+    data = numpy.arange(3 * 3).reshape(3, 3)
+    selector.setData(data)
+    selector.setAxisNames(["x"])
+    listener = SignalListener()
+    selector.selectionChanged.connect(listener)
+    selector.applySelection(data)
+    assert listener.callCount() == 0
+
+
+def test_apply_selection_read_failure(selector, caplog):
+    """A failing read gives a blank array with the dtype of the given data"""
+
+    class _Unreadable:
+        shape = (3, 4)
+        dtype = numpy.dtype("float32")
+
+        def __getitem__(self, key):
+            raise OSError("cannot read")
+
+    selector.setData(numpy.zeros((3, 4), dtype=numpy.uint8))
+    selector.setAxisNames(["x"])
+    selector.setSelection((1, slice(None)))
+    result = selector.applySelection(_Unreadable())
+    assert "Failed to read the selected data" in caplog.text
+    assert result.shape == (4,)
+    assert result.dtype == numpy.dtype("float32")
+    assert result.sum() == 0

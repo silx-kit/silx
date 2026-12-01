@@ -17,12 +17,6 @@ class _BaseNxField:
     def __post_init__(self):
         self.name = "" if self.name is None else self.name
 
-    def get_errors(self, selection) -> numpy.ndarray | None:
-        if self.errors is None:
-            return None
-
-        return self.errors[selection]
-
 
 @dataclass
 class Signal(_BaseNxField):

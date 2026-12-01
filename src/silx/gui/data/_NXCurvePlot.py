@@ -116,12 +116,11 @@ class NXCurvePlot(qt.QWidget):
         if not self.__signals or not self.__axes:
             return
 
-        axes_selection = self._axesSelector.selection()
         axis = self.__axes[self._axesSelector.getIndicesOfNamedAxes()["X"]]
         if axis.values is not None:
             x = axis.values
         else:
-            signalLength = len(self.__signals[0].values[axes_selection])
+            signalLength = self._axesSelector.selectedData().shape[0]
             x = numpy.arange(signalLength)
 
         self._plot.clear()
@@ -129,11 +128,11 @@ class NXCurvePlot(qt.QWidget):
         for signal in self.__signals:
             self.__signal_curves.append(
                 self._plot.addCurve(
-                    x,
-                    signal.values[axes_selection],
+                    x=x,
+                    y=self._axesSelector.applySelection(signal.values),
                     legend=signal.name,
                     xerror=axis.errors,
-                    yerror=signal.get_errors(axes_selection),
+                    yerror=self._axesSelector.applySelection(signal.errors),
                 )
             )
         mainSignal = self.__signals[0]
@@ -148,13 +147,12 @@ class NXCurvePlot(qt.QWidget):
 
     def _updateYData(self):
         """Update Y data **only**. Called when the slicing indices change"""
-        axes_selection = self._axesSelector.selection()
         for curve, signal in zip(self.__signal_curves, self.__signals):
             curve.setData(
-                curve.getXData(False),
-                signal.values[axes_selection],
+                x=curve.getXData(False),
+                y=self._axesSelector.applySelection(signal.values),
                 xerror=curve.getXErrorData(False),
-                yerror=signal.get_errors(axes_selection),
+                yerror=self._axesSelector.applySelection(signal.errors),
             )
 
     def clear(self):

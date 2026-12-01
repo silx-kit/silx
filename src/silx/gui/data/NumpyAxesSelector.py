@@ -445,38 +445,46 @@ class NumpyAxesSelector(qt.QWidget):
                 self.selectionChanged.emit()
             return
 
+        self.__selectedData = self.applySelection(self.__data)
+        self.selectionChanged.emit()
+
+    def applySelection(self, data: numpy.ndarray | None) -> numpy.ndarray | None:
+        """Applies the current selection and permutation to `data`. It must have the same number of dimensions as the data of the selector.
+
+        :return: The selected array, or None if `data` is None, or if the
+            permutation cannot be computed (no data, or missing axes).
+            If `data` cannot be read, a blank array with the shape of
+            the selection and the dtype of `data` is returned.
+        """
+        permutation = self.permutation()
+        if permutation is None or data is None:
+            return None
+
         # get a view with few fixed dimensions
         # with a h5py dataset, it create a copy
         # TODO we can reuse the same memory in case of a copy
         try:
-            selectedData = numpy.transpose(self.__data[self.selection()], permutation)
+            return numpy.transpose(data[self.selection()], permutation)
         except Exception:
             # Reading the data can fail (e.g. a dataset needs an unavailable
             # HDF5 filter). Show a blank of the expected shape instead of
             # keeping the previous selection or letting the exception escape.
             _logger.warning("Failed to read the selected data", exc_info=True)
-            selectedData = self.__createBlankData()
-        self.__selectedData = selectedData
-        self.selectionChanged.emit()
+            return self.__createBlankData(data)
 
-    def __createBlankData(self) -> numpy.ndarray:
-        """Return an all-zero array with the shape of the current selection.
-
-        The data read failed, so the shape is computed from the dataset shape,
-        the selection and the permutation.
-        """
-        shape = self.__data.shape
+    def __createBlankData(self, data: numpy.ndarray) -> numpy.ndarray:
+        """Return an all-zero array with the shape of the given data."""
+        shape = data.shape
         outputShape = [
             size
             for sel, size in zip(self.selection(), shape)
             if not isinstance(sel, int)
         ]
-        if self.permutation() is None:
-            return numpy.zeros(outputShape, dtype=self.__data.dtype)
+        permutation = self.permutation()
+        if permutation is None:
+            return numpy.zeros(outputShape, dtype=data.dtype)
 
-        return numpy.zeros(
-            tuple(outputShape[i] for i in self.permutation()), dtype=self.__data.dtype
-        )
+        return numpy.zeros(tuple(outputShape[i] for i in permutation), dtype=data.dtype)
 
     def data(self) -> numpy.ndarray | None:
         """Returns the input data."""

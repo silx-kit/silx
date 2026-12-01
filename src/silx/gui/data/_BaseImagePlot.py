@@ -1,5 +1,4 @@
 import h5py
-import numpy
 
 from ...io.commonh5 import Dataset
 from ...io.nxdata import get_attr_as_unicode
@@ -124,15 +123,7 @@ class BaseImagePlot(qt.QWidget):
         except IndexError as e:
             raise KeyError("No image found. Was an image loaded?") from e
 
-        slice_selection = self._axesSelector.selection()
-        if slice_selection is not None:
-            signal = signal[slice_selection]
-
-        axes_permutation = self._axesSelector.permutation()
-        if axes_permutation is not None:
-            signal = numpy.transpose(signal, axes_permutation)
-
-        return signal
+        return self._axesSelector.applySelection(signal)
 
     def _getImageName(self):
         if len(self._signalSelector.getSignalNames()) > 0:
