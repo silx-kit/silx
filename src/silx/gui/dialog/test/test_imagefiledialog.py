@@ -255,19 +255,15 @@ class TestImageFileDialogInteraction:
         action = testutils.findChildren(dialog, qt.QAction, name="toParentAction")[0]
         qapp_utils.waitAsLongAs(dialog.hasPendingEvents)
 
-        # From the root of an HDF5 file, "to parent" shows the directory of the
-        # file. The dialog does not request this load, so hasPendingEvents() is
-        # already False. Wait for the directoryLoaded signal of this load: the
-        # dialog must ignore it.
-        loaded = []
-        dialog.findChild(qt.QFileSystemModel).directoryLoaded.connect(loaded.append)
+        # From the root of an HDF5 file, "to parent" requests the load of the
+        # directory of the file. hasPendingEvents() is True until this load is done.
         dialog.selectUrl(tmp_directory + "/data/data.h5")
         action.trigger()
-        qapp_utils.waitAsLongAs(lambda: not loaded)
+        assert dialog.hasPendingEvents()
+        qapp_utils.waitAsLongAs(dialog.hasPendingEvents)
         assert_same_path(url.text(), tmp_directory + "/data")
 
-        # From a directory, "to parent" requests the load of the parent
-        # directory. hasPendingEvents() is True until this load is done.
+        # From a directory, "to parent" requests the load of the parent directory.
         action.trigger()
         assert dialog.hasPendingEvents()
         qapp_utils.waitAsLongAs(dialog.hasPendingEvents)
