@@ -520,6 +520,10 @@ class BackendMatplotlib(BackendBase.BackendBase):
         super().__init__(plot, parent)
 
         self._axesDisplayed = True
+        # Data ranges set by the last explicit limits change.
+        # Used to refit the plot when it is resized with keep aspect ratio,
+        # so that resizing back gives back the same view.
+        self._requestedDataRanges: tuple[Range, Range, Range] | None = None
 
         self.fig = Figure(
             layout="tight" if config._MPL_TIGHT_LAYOUT else None,
@@ -1244,6 +1248,22 @@ class BackendMatplotlib(BackendBase.BackendBase):
         if y2Range is None:
             y2Range = self.ax2.get_ybound()
 
+        newRanges = self._applyPlotBounds(xRange, yRange, y2Range, keepDim)
+        self._requestedDataRanges = newRanges
+        self._emitLimitsChanged((xRange, yRange, y2Range), newRanges)
+        self._updateMarkers()
+
+    def _applyPlotBounds(
+        self,
+        xRange: Range,
+        yRange: Range,
+        y2Range: Range,
+        keepDim: Literal["x", "y"] | None = None,
+    ) -> tuple[Range, Range, Range]:
+        """Set the axes bounds, taking care of the aspect ratio.
+
+        :returns: The bounds that were set
+        """
         if not self.isKeepDataAspectRatio():
             newXRange, newYRange, newY2Range = xRange, yRange, y2Range
         else:
@@ -1262,7 +1282,16 @@ class BackendMatplotlib(BackendBase.BackendBase):
         self.ax.set_xbound(*newXRange)
         self.ax.set_ybound(*newYRange)
         self.ax2.set_ybound(*newY2Range)
-        # If plot range has changed, then emit signal
+        return newXRange, newYRange, newY2Range
+
+    def _emitLimitsChanged(
+        self,
+        previousRanges: tuple[Range, Range, Range],
+        newRanges: tuple[Range, Range, Range],
+    ):
+        """Emit limits changed signal of the axes whose range has changed"""
+        xRange, yRange, y2Range = previousRanges
+        newXRange, newYRange, newY2Range = newRanges
         if xRange != newXRange:
             self._plot.getXAxis()._emitLimitsChanged()
         if yRange != newYRange:
@@ -1270,6 +1299,31 @@ class BackendMatplotlib(BackendBase.BackendBase):
         if y2Range != newY2Range:
             self._plot.getYAxis(axis="right")._emitLimitsChanged()
 
+    def _fitRequestedDataRanges(self):
+        """Update plot bounds after a resize of the plot area.
+
+        With keep aspect ratio, the data ranges requested by the last
+        limits change are fitted in the new plot area.
+        Fitting the current data ranges instead would progressively
+        zoom out when the plot is enlarged and then shrunk.
+        """
+        currentRanges = (
+            self.ax.get_xbound(),
+            self.ax.get_ybound(),
+            self.ax2.get_ybound(),
+        )
+        ranges = self._requestedDataRanges
+        if ranges is None or not self.isKeepDataAspectRatio():
+            ranges = currentRanges
+        xRange, yRange, y2Range = ranges
+
+        keepDim = None
+        if self.isKeepDataAspectRatio():
+            plotWidth, plotHeight = self.getPlotBoundsInPixels()[2:]
+            keepDim = findDimToKeep(plotWidth, plotHeight, xRange, yRange)
+
+        newRanges = self._applyPlotBounds(xRange, yRange, y2Range, keepDim)
+        self._emitLimitsChanged(currentRanges, newRanges)
         self._updateMarkers()
 
     # Graph axes
@@ -1620,9 +1674,7 @@ class BackendMatplotlibQt(BackendMatplotlib, FigureCanvasQTAgg):
 
     def resizeEvent(self, event):
         FigureCanvasQTAgg.resizeEvent(self, event)
-        self._setPlotBounds(
-            self.ax.get_xbound(), self.ax.get_ybound(), self.ax2.get_ybound()
-        )
+        self._fitRequestedDataRanges()
 
     def draw(self):
         """Overload draw

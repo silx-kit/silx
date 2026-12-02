@@ -781,6 +781,10 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
             int(self.getDevicePixelRatio() * 640),
             int(self.getDevicePixelRatio() * 480),
         )
+        # Data ranges set by the last explicit limits change.
+        # Used to refit the plot when it is resized with keep aspect ratio,
+        # so that resizing back gives back the same view.
+        self._requestedDataRanges = None
 
         # Screen-space scene for frame/axes rendering (PR 9)
         self._screenScene = gfx.Scene()
@@ -1273,9 +1277,8 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
         previousYRange = self.getGraphYLimits(axis="left")
         previousYRightRange = self.getGraphYLimits(axis="right")
 
-        # Re-apply current data ranges to the new size (same as OpenGL backend)
-        (xMin, xMax), (yMin, yMax), (y2Min, y2Max) = self._plotFrame.dataRanges
-        self.setLimits(xMin, xMax, yMin, yMax, y2Min, y2Max)
+        # Re-apply requested data ranges to the new size (same as OpenGL backend)
+        self._fitRequestedDataRanges()
 
         # If plot range has changed, then emit signal
         if previousXRange != self.getGraphXLimits():
@@ -1832,6 +1835,25 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
     def _setPlotBounds(self, xRange=None, yRange=None, y2Range=None, keepDim=None):
         self._setDataRanges(xlim=xRange, ylim=yRange, y2lim=y2Range)
         if self.isKeepDataAspectRatio():
+            self._ensureAspectRatio(keepDim)
+        self._requestedDataRanges = self._plotFrame.dataRanges
+
+    def _fitRequestedDataRanges(self):
+        """Update plot bounds after a resize of the plot area.
+
+        With keep aspect ratio, the data ranges requested by the last
+        limits change are fitted in the new plot area.
+        Fitting the current data ranges instead would progressively
+        zoom out when the plot is enlarged and then shrunk.
+        """
+        ranges = self._requestedDataRanges
+        if ranges is None or not self.isKeepDataAspectRatio():
+            ranges = self._plotFrame.dataRanges
+        self._setDataRanges(xlim=ranges.x, ylim=ranges.y, y2lim=ranges.y2)
+
+        if self.isKeepDataAspectRatio():
+            plotWidth, plotHeight = self._plotFrame.plotSize
+            keepDim = findDimToKeep(plotWidth, plotHeight, ranges.x, ranges.y)
             self._ensureAspectRatio(keepDim)
 
     def setLimits(self, xmin, xmax, ymin, ymax, y2min=None, y2max=None):
