@@ -710,8 +710,12 @@ class BackendOpenGL(BackendBase.BackendBase, glu.OpenGLWidget):
                 else:
                     xmin, xmax = self._plot.getXAxis().getLimits()
                     ymin, ymax = self._plot.getYAxis(axis=yAxis).getLimits()
-                    if not xmin < xCoord < xmax or not ymin < yCoord < ymax:
-                        # Do not render markers outside visible plot area
+                    if item["text"] is None and (
+                        not xmin < xCoord < xmax or not ymin < yCoord < ymax
+                    ):
+                        # Skip markers without text outside the plot area.
+                        # For other markers, OpenGL drawing is limited to the
+                        # plot area, so only the visible part of the text shows.
                         continue
                     pixelPos = self._plotFrame.dataToPixel(xCoord, yCoord, axis=yAxis)
 
