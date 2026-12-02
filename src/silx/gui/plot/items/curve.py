@@ -332,9 +332,7 @@ class Curve(
         baseline = self.getBaseline(copy=False)
         if baseline is None:
             baseline = 0.0
-        if yScale == "log":
-            # The backends draw the fill down to the smallest float32
-            baseline = numpy.maximum(baseline, axis_scale.FLOAT32_MINPOS)
+        baseline = axis_scale.clipToSafeRange(self._getYAxisInstance(plot), baseline)
         xPick, yPick = plot.pixelToData(x, y, axis=self.getYAxis())
 
         # Work in the scaled data space where the fill segments are straight lines
