@@ -1139,7 +1139,7 @@ class AbstractDataFileDialog(qt.QDialog):
             self.__errorWhileLoadingFile = filename, e.args[0]
             return False
         else:
-            # The view no longer shows the last requested directory
+            # Clear the last (now stale) requested directory
             self.__directoryLoadedFilter = ""
             self.__processing = False
             self.__fileDirectoryAction.setEnabled(True)
