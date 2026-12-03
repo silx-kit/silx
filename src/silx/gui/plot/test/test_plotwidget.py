@@ -29,6 +29,7 @@ __date__ = "03/01/2019"
 
 
 import gc
+import io
 import unittest
 import numpy
 import pytest
@@ -2143,12 +2144,17 @@ class TestPlotMarkerLog_Pygfx(TestPlotMarkerLog):
     backend = "pygfx"
 
 
-def _renderPygfx(plot: PlotWidget):
-    """Draw the pygfx backend now, return the RGB image and its pixel ratio"""
-    widget = plot.getWidgetHandle()
-    widget.force_draw()
-    image = numpy.asarray(widget._renderer.snapshot())[..., :3]
-    return image, image.shape[0] / widget.height()
+def _renderPlot(plot: PlotWidget) -> tuple[numpy.ndarray, float]:
+    """Draw the plot now and return its RGB image and device pixel ratio"""
+    buffer = io.BytesIO()
+    plot.saveGraph(buffer, fileFormat="png")
+    image = convertQImageToArray(qt.QImage.fromData(buffer.getvalue(), "png"))
+    return image[..., :3], image.shape[0] / plot.getWidgetHandle().height()
+
+
+def _imagePixels(values, ratio: float) -> tuple[int, ...]:
+    """Round widget pixel values to pixels of the rendered image"""
+    return tuple(round(value * ratio) for value in values)
 
 
 def _rgbImage(color, size=10):
@@ -2172,7 +2178,7 @@ def testPygfxItemOrder(qWidgetFactory, zFirst, zSecond, expected):
     plot.addImage(_rgbImage(_BLUE), legend="second", z=zSecond)
     plot.setLimits(0, 10, 0, 10)
 
-    image, ratio = _renderPygfx(plot)
+    image, ratio = _renderPlot(plot)
     x, y = plot.dataToPixel(5, 5)
     assert tuple(image[int(y * ratio), int(x * ratio)]) == expected
 
@@ -2189,7 +2195,7 @@ def testPygfxPointMarkerOrder(qWidgetFactory, first, second, expected):
         marker.setSymbolSize(20)
     plot.setLimits(0, 10, 0, 10)
 
-    image, ratio = _renderPygfx(plot)
+    image, ratio = _renderPlot(plot)
     x, y = plot.dataToPixel(5, 5)
     assert tuple(image[int(y * ratio), int(x * ratio)]) == expected
 
@@ -2201,11 +2207,11 @@ def testPygfxPanBackReusesObjects(qWidgetFactory, monkeypatch):
 
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     plot.setLimits(0, 10, 0, 10)
-    first = _renderPygfx(plot)[0].copy()
+    first = _renderPlot(plot)[0].copy()
     plot.pan("right", 0.1)  # The tick label 0 leaves the view
-    _renderPygfx(plot)
+    _renderPlot(plot)
     plot.pan("left", 0.1)
-    _renderPygfx(plot)
+    _renderPlot(plot)
 
     created = []
     init = pygfx.WorldObject.__init__
@@ -2217,9 +2223,9 @@ def testPygfxPanBackReusesObjects(qWidgetFactory, monkeypatch):
     monkeypatch.setattr(pygfx.WorldObject, "__init__", countedInit)
     for _ in range(2):
         plot.pan("right", 0.1)
-        _renderPygfx(plot)
+        _renderPlot(plot)
         plot.pan("left", 0.1)
-        image = _renderPygfx(plot)[0]
+        image = _renderPlot(plot)[0]
     assert created == []
     assert numpy.array_equal(image, first)
 
@@ -2231,7 +2237,7 @@ def testPygfxCurveAddedAfterImage(qWidgetFactory):
     plot.addCurve((0, 10), (5, 5), legend="curve", color="red", linewidth=5, z=0)
     plot.setLimits(0, 10, 0, 10)
 
-    image, ratio = _renderPygfx(plot)
+    image, ratio = _renderPlot(plot)
     x, y = plot.dataToPixel(5, 5)
     assert tuple(image[int(y * ratio), int(x * ratio)]) == _RED
 
@@ -2247,7 +2253,7 @@ def testPygfxPlotAreaLayers(qWidgetFactory):
     marker.setLineWidth(5)
     plot.setLimits(0, 10, 0, 10)
 
-    image, ratio = _renderPygfx(plot)
+    image, ratio = _renderPlot(plot)
     x, y = plot.dataToPixel(5, 2)
     assert tuple(image[int(y * ratio), int(x * ratio)]) == _RED
 
@@ -2279,7 +2285,7 @@ def testPygfxOverlayShapePosition(qWidgetFactory, scale, inverted):
     )
     plot.setLimits(1, 100, 1, 100)
 
-    image, ratio = _renderPygfx(plot)
+    image, ratio = _renderPlot(plot)
     for (x, y), inside in (((20, 20), True), ((20, 70), False), ((70, 20), False)):
         px, py = plot.dataToPixel(x, y)
         px, py = int(px * ratio), int(py * ratio)
@@ -2300,7 +2306,7 @@ def testPygfxRightAxisCurve(qWidgetFactory, inverted):
     )
     plot.setLimits(0, 10, 0, 10, 0, 100)
 
-    image, ratio = _renderPygfx(plot)
+    image, ratio = _renderPlot(plot)
     assert plot.getYAxis(axis="right").isVisible()
     x, y = plot.dataToPixel(5, 80, axis="right")
     assert tuple(image[int(y * ratio), int(x * ratio)]) == _RED
@@ -2318,7 +2324,7 @@ def testPygfxImagePixelExact(qWidgetFactory):
     )
     plot.setLimits(0, width, 0, height)
 
-    image, ratio = _renderPygfx(plot)
+    image, ratio = _renderPlot(plot)
     step = round(ratio)  # Image pixels per widget pixel
     area = image[
         (top + 1) * step : (top + height - 1) * step : step,
@@ -2351,7 +2357,7 @@ def testPygfxLogAxesMarkers(qWidgetFactory):
     )
     plot.setLimits(1, 1000, 1, 1000)
 
-    image, ratio = _renderPygfx(plot)
+    image, ratio = _renderPlot(plot)
     for name, (x, y) in (
         ("hline", (5, 500)),
         ("vline", (500, 5)),
@@ -2367,7 +2373,7 @@ def testPygfxLogAxesCurvePick(qWidgetFactory):
     plot = _logPlot(qWidgetFactory)
     plot.addCurve((10, 100), (10, 100), legend="curve", symbol="o", linestyle=" ")
     plot.setLimits(1, 1000, 1, 1000)
-    _renderPygfx(plot)
+    _renderPlot(plot)
 
     px, py = plot.dataToPixel(100, 100)
     results = [
@@ -2388,7 +2394,7 @@ def testPygfxCurveSegmentPick(qWidgetFactory, linestyle, position, expected):
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     plot.addCurve((0, 50, 100), (0, 100, 0), symbol="o", linestyle=linestyle)
     plot.setLimits(0, 100, 0, 100)
-    _renderPygfx(plot)
+    _renderPlot(plot)
 
     px, py = plot.dataToPixel(*position)
     assert [list(r.getIndices()) for r in plot.pickItems(px, py)] == expected
@@ -2408,7 +2414,7 @@ def testPygfxCurvePickSize(qWidgetFactory, symbol, linestyle, size, expected):
     )
     curve.setSymbolSize(size)
     plot.setLimits(0, 100, 0, 100)
-    _renderPygfx(plot)
+    _renderPlot(plot)
 
     px, py = plot.dataToPixel(25, 50)
     assert [list(r.getIndices()) for r in plot.pickItems(px + 6, py + 6)] == expected
@@ -2421,18 +2427,16 @@ def testPygfxMarkerLabelBox(qWidgetFactory):
 
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     plot.setLimits(0, 100, 0, 100)
-    font = qt.QFont(plot._backend._getDefaultFont())
-    font.setPointSize(20)
+    font = qt.QFont("DejaVu Sans", 20)
     marker = plot.addXMarker(50, text="Label", color="black")
     marker.setFont(font)
     marker.setBackgroundColor("red")
-    image, _ = _renderPygfx(plot)
+    image, ratio = _renderPlot(plot)
 
-    frame = plot._backend._plotFrame
-    x = int(frame.dataToPixel(50, 50)[0] + 3)
-    y = frame.margins.top + 3
-    raster, _ = rasterMathText("Label", font, frame.dotsPerInch)
-    padding = int(4 * frame.devicePixelRatio)
+    x, y = (value + 3 for value in _imagePixels(plot.dataToPixel(50, 100), ratio))
+    dpi = plot.getWidgetHandle().getDotsPerInch()
+    raster, _ = rasterMathText("Label", font, dpi)
+    padding = int(4 * ratio)
     height, width = (size + 2 * padding for size in raster.shape)
     rows, columns = numpy.nonzero(numpy.all(image == _RED, axis=2))
     assert (rows.min(), columns.min()) == (y, x)
@@ -2448,15 +2452,15 @@ def testPygfxPointMarkerLabelPosition(qWidgetFactory, inverted):
     plot.getYAxis().setInverted(inverted)
     marker = plot.addMarker(50, 50, text="Label", color="black", symbol="o")
     marker.setBackgroundColor("red")
-    image, _ = _renderPygfx(plot)
+    image, ratio = _renderPlot(plot)
 
-    px, py = plot._backend._plotFrame.dataToPixel(50, 50)
+    px, py = _imagePixels(plot.dataToPixel(50, 50), ratio)
     rows, columns = numpy.nonzero(numpy.all(image == _RED, axis=2))
-    assert columns.min() == int(px + 3)
+    assert columns.min() == px + 3
     if inverted:
-        assert rows.max() + 1 == int(py - 3)
+        assert rows.max() + 1 == py - 3
     else:
-        assert rows.min() == int(py + 3)
+        assert rows.min() == py + 3
 
 
 @pytest.mark.usefixtures("use_pygfx")
@@ -2466,7 +2470,7 @@ def testPygfxPointMarkerOnLimit(qWidgetFactory):
     plot.setLimits(0, 100, 0, 100)
     marker = plot.addMarker(50, 100, text="Label", color="red", symbol="o")
     marker.setBackgroundColor("red")
-    image, _ = _renderPygfx(plot)
+    image, _ = _renderPlot(plot)
     assert not numpy.any(numpy.all(image == _RED, axis=2))
 
 
@@ -2499,13 +2503,13 @@ def testPygfxSymbolShape(qWidgetFactory, kind, symbol, reaches):
     else:
         item = plot.addMarker(50, 50, color="red", symbol=symbol)
     item.setSymbolSize(20)
-    image, _ = _renderPygfx(plot)
+    image, ratio = _renderPlot(plot)
 
     rows, columns = numpy.nonzero((image[..., 0] > 128) & (image[..., 1] < 128))
     if reaches is None:
         assert len(rows) == 0
         return
-    x, y = (int(v) for v in plot._backend._plotFrame.dataToPixel(50, 50))
+    x, y = _imagePixels(plot.dataToPixel(50, 50), ratio)
     distances = (x - columns.min(), columns.max() - x, y - rows.min(), rows.max() - y)
     assert tuple(d > 2 for d in distances) == reaches
     if symbol == "♥":  # Notch between the lobes
@@ -2518,9 +2522,9 @@ def testPygfxSymbolShape(qWidgetFactory, kind, symbol, reaches):
 def testPygfxSymbolSize(qWidgetFactory, monkeypatch, kind, symbol, points):
     """Symbol size is in points at the current DPI, as with the OpenGL backend"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
-    backend = plot._backend
+    widget = plot.getWidgetHandle()
     monkeypatch.setattr(
-        backend, "getDotsPerInch", lambda: 144.0 * backend.getDevicePixelRatio()
+        widget, "getDotsPerInch", lambda: 144.0 * widget.devicePixelRatioF()
     )
     plot.setLimits(0, 100, 0, 100)
     if kind == "curve":
@@ -2528,7 +2532,7 @@ def testPygfxSymbolSize(qWidgetFactory, monkeypatch, kind, symbol, points):
     else:
         item = plot.addMarker(50, 50, color="red", symbol=symbol)
     item.setSymbolSize(20)
-    image, ratio = _renderPygfx(plot)
+    image, ratio = _renderPlot(plot)
 
     columns = numpy.nonzero(image[..., 0].astype(int) - image[..., 1] > 10)[1]
     width = columns.max() - columns.min() + 1
@@ -2539,17 +2543,17 @@ def testPygfxSymbolSize(qWidgetFactory, monkeypatch, kind, symbol, points):
 def testPygfxSymbolEdges(qWidgetFactory, monkeypatch):
     """As OpenGL points, symbols leave out pixels centered on their right and top edges"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
-    backend = plot._backend
+    widget = plot.getWidgetHandle()
     monkeypatch.setattr(
-        backend, "getDotsPerInch", lambda: 144.0 * backend.getDevicePixelRatio()
+        widget, "getDotsPerInch", lambda: 144.0 * widget.devicePixelRatioF()
     )
     plot.setLimits(0, 100, 0, 100)
     # Markers are at pixel corners, where the edges of odd sizes cross pixel centers
     plot.addMarker(50, 50, color="red", symbol="+").setSymbolSize(20)
-    image, ratio = _renderPygfx(plot)
+    image, ratio = _renderPlot(plot)
 
     size = 40 * ratio // 2 * 2 + 1
-    x, y = backend._plotFrame.dataToPixel(50, 50)  # In device pixels
+    x, y = _imagePixels(plot.dataToPixel(50, 50), ratio)
     rows, columns = numpy.nonzero(image[..., 0].astype(int) - image[..., 1] > 10)
     assert (columns.min(), columns.max()) == (x - size // 2 - 1, x + size // 2 - 1)
     assert (rows.min(), rows.max()) == (y - size // 2, y + size // 2)
@@ -2573,10 +2577,10 @@ def testPygfxLineWidth(qWidgetFactory, monkeypatch, kind, points):
     """Line widths are in points, and at least 1 device pixel as glLineWidth
     draws them, as in the OpenGL backend"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
-    backend = plot._backend
+    widget = plot.getWidgetHandle()
     # 4.25 pixels per point, so that line edges cover parts of pixels
     monkeypatch.setattr(
-        backend, "getDotsPerInch", lambda: 306.0 * backend.getDevicePixelRatio()
+        widget, "getDotsPerInch", lambda: 306.0 * widget.devicePixelRatioF()
     )
     plot.setLimits(0, 100, 0, 100)
     if kind == "curve":
@@ -2598,11 +2602,10 @@ def testPygfxLineWidth(qWidgetFactory, monkeypatch, kind, points):
         )
     else:
         plot.addYMarker(50, color="red").setLineWidth(points)
-    image, ratio = _renderPygfx(plot)
+    image, ratio = _renderPlot(plot)
 
-    # Frame coordinates are in device pixels
-    x = backend._plotFrame.dataToPixel(45, 50)[0]
-    top, height = backend._plotFrame.plotOrigin[1], backend._plotFrame.plotSize[1]
+    x = _imagePixels(plot.dataToPixel(45, 50), ratio)[0]
+    _, top, _, height = _imagePixels(plot.getPlotBoundsInPixels(), ratio)
     # Red over white, inside the frame and off the ticks
     coverage = 1 - image[top + 1 : top + height - 1, x, 1] / 255
     width = max(points * 4.25 * ratio, 1)
@@ -2623,9 +2626,9 @@ def testPygfxCrosshair(qapp, qWidgetFactory):
         qt.QEvent.MouseMove, pos, pos, qt.Qt.NoButton, qt.Qt.NoButton, qt.Qt.NoModifier
     )
     qapp.sendEvent(plot.getWidgetHandle(), event)
-    image = _renderPygfx(plot)[0]
+    image, ratio = _renderPlot(plot)
 
-    x, y = (int(v) for v in plot._backend._mousePosInPixels)
+    x, y = _imagePixels((pos.x(), pos.y()), ratio)
     isRed = image[..., 0].astype(int) - image[..., 1] > 100
     assert numpy.nonzero(isRed[y + 10])[0].tolist() == [x]
     assert numpy.nonzero(isRed[:, x + 10])[0].tolist() == [y]
@@ -2639,12 +2642,13 @@ def testPygfxFrameLineWidth(qWidgetFactory, grid):
     # Puts the grid line at 40 inside the pixel that dataToPixel truncates to
     plot.setLimits(0, 99, 0, 99)
     plot.setGraphGrid(grid)
-    image = _renderPygfx(plot)[0]
+    image, ratio = _renderPlot(plot)
 
-    frame = plot._backend._plotFrame  # In device pixels
-    x, y = frame.dataToPixel(40, 45)  # Off the ticks at both pixel ratios
+    x, y = _imagePixels(
+        plot.dataToPixel(40, 45), ratio
+    )  # Off the ticks at both pixel ratios
     if not grid:  # Left border, on the pixel left of the plot area
-        x = frame.plotOrigin[0] - 1
+        x = _imagePixels(plot.dataToPixel(0, 45), ratio)[0] - 1
     columns = numpy.nonzero(image[y, x - 5 : x + 5].min(axis=1) < 250)[0] + x - 5
     assert columns.tolist() == [x]
 
@@ -2656,10 +2660,11 @@ def testPygfxGridWithoutAxes(qWidgetFactory):
     plot.setLimits(0, 99, 0, 99)
     plot.setGraphGrid(True)
     plot.setAxesDisplayed(False)
-    image = _renderPygfx(plot)[0]
+    image, ratio = _renderPlot(plot)
 
-    frame = plot._backend._plotFrame  # In device pixels
-    x, y = frame.dataToPixel(40, 45)  # Off the ticks at both pixel ratios
+    x, y = _imagePixels(
+        plot.dataToPixel(40, 45), ratio
+    )  # Off the ticks at both pixel ratios
     assert image[y, x - 5 : x + 5].min() < 250
 
 
@@ -2690,19 +2695,21 @@ def testPygfxSaveGraphHidden(qapp, tmp_path):
 def testPygfxTimeSeriesTickDensity(qWidgetFactory, monkeypatch):
     """Time series have 1 tick per inch, as in the OpenGL backend"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
-    backend = plot._backend
+    widget = plot.getWidgetHandle()
     monkeypatch.setattr(
-        backend, "getDotsPerInch", lambda: 101.6 * backend.getDevicePixelRatio()
+        widget, "getDotsPerInch", lambda: 101.6 * widget.devicePixelRatioF()
     )
     plot.getXAxis().setTickMode(TickMode.TIME_SERIES)
     plot.getXAxis().setTimeZone("UTC")
     plot.getXAxis().setLimits(0, 48 * 3600)
-    _renderPygfx(plot)
+    image, ratio = _renderPlot(plot)
 
-    frame = backend._plotFrame  # In device pixels
-    assert round(frame.plotSize[0] / frame.dotsPerInch) == 5
-    hours = [dataPos / 3600 for _, dataPos, _ in frame.xAxis.ticks]
-    assert hours == [0, 12, 24, 36, 48]
+    left, top, width, height = _imagePixels(plot.getPlotBoundsInPixels(), ratio)
+    assert round(width / ratio / 101.6) == 5
+    row = image[top + height - round(3 * ratio), left + 1 : left + width - 1]
+    columns = numpy.flatnonzero(row.max(axis=1) < 128) + left + 1
+    hours = {round(plot.pixelToData(c / ratio, top / ratio)[0] / 3600) for c in columns}
+    assert sorted(hours) == [12, 24, 36]
 
 
 def _renderLineRow(qWidgetFactory, kind, linestyle):
@@ -2727,12 +2734,12 @@ def _renderLineRow(qWidgetFactory, kind, linestyle):
         marker = plot.addYMarker(0.5)
         marker.setLineStyle(linestyle)
         marker.setLineWidth(4)
-    image = _renderPygfx(plot)[0]
+    image, ratio = _renderPlot(plot)
 
-    frame = plot._backend._plotFrame  # In device pixels
-    left, width = frame.plotOrigin[0], frame.plotSize[0]
-    row = image[frame.dataToPixel(0.5, 0.5)[1], left : left + width].min(axis=1)
-    return row, 4 / 72 * frame.dotsPerInch
+    left, y = _imagePixels(plot.dataToPixel(0, 0.5), ratio)
+    right = _imagePixels(plot.dataToPixel(1, 0.5), ratio)[0]
+    row = image[y, left:right].min(axis=1)
+    return row, 4 / 72 * plot.getWidgetHandle().getDotsPerInch()
 
 
 @pytest.mark.usefixtures("use_pygfx")
@@ -2750,11 +2757,11 @@ def testPygfxLineEnds(qWidgetFactory, kind):
             plot.getCurve().setLineStyle("--")
             plot.getCurve().setLineGapColor("black")
     plot.setLimits(0, 1, 0, 1)
-    image = _renderPygfx(plot)[0].max(axis=2)
+    image, ratio = _renderPlot(plot)
+    image = image.max(axis=2)
 
-    frame = plot._backend._plotFrame  # In device pixels
-    left, row = frame.dataToPixel(0.2, 0.5)
-    right = frame.dataToPixel(0.8, 0.5)[0]
+    left, row = _imagePixels(plot.dataToPixel(0.2, 0.5), ratio)
+    right = _imagePixels(plot.dataToPixel(0.8, 0.5), ratio)[0]
     assert image[row, left + 2] < 128 and image[row, right - 2] < 128
     assert image[row, left - 2] > 250 and image[row, right + 2] > 250
 
@@ -2763,18 +2770,18 @@ def testPygfxLineEnds(qWidgetFactory, kind):
 def testPygfxErrorBarEnds(qWidgetFactory, monkeypatch):
     """Error bars end at their points without cap, as in the OpenGL backend"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
-    backend = plot._backend
+    widget = plot.getWidgetHandle()
     # Error bars 4 pixels wide, wider than their ticks
     monkeypatch.setattr(
-        backend, "getDotsPerInch", lambda: 288.0 * backend.getDevicePixelRatio()
+        widget, "getDotsPerInch", lambda: 288.0 * widget.devicePixelRatioF()
     )
     plot.addCurve((50,), (50,), xerror=20, linestyle=" ", resetzoom=False)
     plot.setLimits(0, 100, 0, 100)
-    image = _renderPygfx(plot)[0].max(axis=2)
+    image, ratio = _renderPlot(plot)
+    image = image.max(axis=2)
 
-    frame = backend._plotFrame  # In device pixels
-    left, row = frame.dataToPixel(30, 50)
-    right = frame.dataToPixel(70, 50)[0]
+    left, row = _imagePixels(plot.dataToPixel(30, 50), ratio)
+    right = _imagePixels(plot.dataToPixel(70, 50), ratio)[0]
     assert image[row, left + 2] < 128 and image[row, right - 2] < 128
     assert image[row, left - 2] > 250 and image[row, right + 2] > 250
 
@@ -2833,11 +2840,11 @@ def testPygfxGapColorBetweenDashes(qWidgetFactory, kind):
         plot.addShape(
             (0, 1), (0.5, 0.5), shape="polylines", fill=False, gapcolor="red", **style
         )
-    image = _renderPygfx(plot)[0].astype(int)
+    image, ratio = _renderPlot(plot)
 
-    frame = plot._backend._plotFrame  # In device pixels
-    left, width = frame.plotOrigin[0], frame.plotSize[0]
-    row = image[frame.dataToPixel(0.5, 0.5)[1], left : left + width]
+    left, y = _imagePixels(plot.dataToPixel(0, 0.5), ratio)
+    right = _imagePixels(plot.dataToPixel(1, 0.5), ratio)[0]
+    row = image[y, left:right].astype(int)
     dash = (row[:, 1] > 64) & (row[:, 2] > 192)  # Translucent blue over white
     gap = (row[:, 0] > 192) & (row[:, 1] < 64) & (row[:, 2] < 64)
     assert dash.any() and gap.any()
@@ -2855,15 +2862,17 @@ def testPygfxMarkerDashPhase(qWidgetFactory, vertical):
     marker.setLineStyle((0, (2, 2)))
     # The dash period divides none of the plot margins at both pixel ratios
     marker.setLineWidth(5)
-    image = _renderPygfx(plot)[0]
+    image, ratio = _renderPlot(plot)
 
-    frame = plot._backend._plotFrame  # In device pixels
-    x, y = frame.dataToPixel(0.5, 0.5)
-    axis = 1 if vertical else 0
-    start = frame.plotOrigin[axis]
-    pixels = numpy.arange(start, start + frame.plotSize[axis])
-    line = image[pixels, x] if vertical else image[y, pixels]
-    width = 5 / 72 * frame.dotsPerInch
+    x, y = _imagePixels(plot.dataToPixel(0.5, 0.5), ratio)
+    left, top, width, height = _imagePixels(plot.getPlotBoundsInPixels(), ratio)
+    if vertical:
+        pixels = numpy.arange(top, top + height)
+        line = image[pixels, x]
+    else:
+        pixels = numpy.arange(left, left + width)
+        line = image[y, pixels]
+    width = 5 / 72 * plot.getWidgetHandle().getDotsPerInch()
     # Dashes and gaps of 2 line widths counted from the widget edge
     expected = (pixels + 0.5) / width % 4 < 2
     assert numpy.mean((line.min(axis=1) < 128) != expected) < 0.2
@@ -2877,14 +2886,14 @@ def testPygfxShapeAxisLine(qWidgetFactory, shape, x, y):
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     plot.setLimits(0, 1, 0, 1)
     plot.addShape(x, y, shape=shape, fill=False, linewidth=3)
-    image = _renderPygfx(plot)[0]
+    image, ratio = _renderPlot(plot)
 
-    frame = plot._backend._plotFrame  # In device pixels
-    x, y = frame.dataToPixel(0.4, 0.6)
-    axis = 1 if shape == "vline" else 0
-    start = frame.plotOrigin[axis]
-    pixels = numpy.arange(start, start + frame.plotSize[axis])
-    line = image[pixels, x] if axis else image[y, pixels]
+    col, row = _imagePixels(plot.dataToPixel(0.4, 0.6), ratio)
+    left, top, width, height = _imagePixels(plot.getPlotBoundsInPixels(), ratio)
+    if shape == "vline":
+        line = image[top : top + height, col]
+    else:
+        line = image[row, left : left + width]
     assert line.max() < 128
 
 
@@ -2897,10 +2906,11 @@ def testPygfxAlphaBlending(qWidgetFactory):
     plot.addImage(_rgbImage(_RED), legend="red", z=0)
     plot.addImage(green, legend="green", z=1)
     plot.setLimits(0, 10, 0, 10)
-    image = _renderPygfx(plot)[0].astype(int)
+    image, ratio = _renderPlot(plot)
 
-    px, py = plot._backend._plotFrame.dataToPixel(5, 5)  # In device pixels
-    assert numpy.abs(image[py, px] - (127, 128, 0)).max() <= 2, image[py, px]
+    px, py = _imagePixels(plot.dataToPixel(5, 5), ratio)
+    pixel = image[py, px].astype(int)
+    assert numpy.abs(pixel - (127, 128, 0)).max() <= 2, pixel
 
 
 @pytest.mark.usefixtures("use_pygfx")
@@ -2915,12 +2925,12 @@ def testPygfxTrianglesVertexColors(qWidgetFactory):
     )
     plot.getScatter().setVisualization("solid")
     plot.setLimits(0, 1, 0, 1)
-    image = _renderPygfx(plot)[0].astype(int)
+    image, ratio = _renderPlot(plot)
 
-    frame = plot._backend._plotFrame  # In device pixels
     for x in (0.25, 0.5, 0.75):
-        px, py = frame.dataToPixel(x, 0.5)
-        assert numpy.abs(image[py, px] - 255 * x).max() <= 3, (x, image[py, px])
+        px, py = _imagePixels(plot.dataToPixel(x, 0.5), ratio)
+        pixel = image[py, px].astype(int)
+        assert numpy.abs(pixel - 255 * x).max() <= 3, (x, pixel)
 
 
 @pytest.mark.usefixtures("use_pygfx")
@@ -2931,10 +2941,10 @@ def testPygfxShapeSubShapes(qWidgetFactory):
     x = (0.1, 0.3, 0.2, numpy.nan, 0.6, 0.9, 0.75)
     y = (0.1, 0.1, 0.3, numpy.nan, 0.6, 0.6, 0.9)
     plot.addShape(x, y, shape="polygon", color="black", fill=False, linewidth=2)
-    image = _renderPygfx(plot)[0].max(axis=2)
-    frame = plot._backend._plotFrame  # In device pixels
+    image, ratio = _renderPlot(plot)
+    image = image.max(axis=2)
     for x, y, drawn in ((0.15, 0.2, True), (0.675, 0.75, True), (0.425, 0.5, False)):
-        px, py = frame.dataToPixel(x, y)
+        px, py = _imagePixels(plot.dataToPixel(x, y), ratio)
         darkest = image[py - 2 : py + 3, px - 2 : px + 3].min()
         assert (darkest < 128) == drawn, (x, y)
 
@@ -2945,13 +2955,13 @@ def testPygfxShapeFillHatch(qWidgetFactory):
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     plot.setLimits(0, 1, 0, 1)
     plot.addShape((0.2, 0.8), (0.2, 0.8), shape="rectangle", color="black", fill=True)
-    image = _renderPygfx(plot)[0].max(axis=2)
+    image, ratio = _renderPlot(plot)
+    image = image.max(axis=2)
 
-    frame = plot._backend._plotFrame  # In device pixels
-    left, top = frame.dataToPixel(0.2, 0.8)
-    right, bottom = frame.dataToPixel(0.8, 0.2)
+    left, top = _imagePixels(plot.dataToPixel(0.2, 0.8), ratio)
+    right, bottom = _imagePixels(plot.dataToPixel(0.8, 0.2), ratio)
     rows, columns = numpy.mgrid[top + 3 : bottom - 3, left + 3 : right - 3]
-    hatch = (columns + rows + 1 - frame.size[1]) % 20 == 0
+    hatch = (columns + rows + 1 - image.shape[0]) % 20 == 0
     inside = image[rows, columns]
     assert inside[hatch].max() < 128
     assert inside[~hatch].min() > 250
@@ -2963,13 +2973,13 @@ def testPygfxShapeFillZoomed(qWidgetFactory):
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     plot.setLimits(0, 1, 0, 1)
     plot.addShape((-1e9, 1e9), (-1e9, 1e9), shape="rectangle", color="black", fill=True)
-    image = _renderPygfx(plot)[0].max(axis=2)
+    image, ratio = _renderPlot(plot)
+    image = image.max(axis=2)
 
-    frame = plot._backend._plotFrame  # In device pixels
-    left, top = frame.dataToPixel(0.1, 0.9)
-    right, bottom = frame.dataToPixel(0.9, 0.1)
+    left, top = _imagePixels(plot.dataToPixel(0.1, 0.9), ratio)
+    right, bottom = _imagePixels(plot.dataToPixel(0.9, 0.1), ratio)
     rows, columns = numpy.mgrid[top:bottom, left:right]
-    hatch = (columns + rows + 1 - frame.size[1]) % 20 == 0
+    hatch = (columns + rows + 1 - image.shape[0]) % 20 == 0
     inside = image[rows, columns]
     assert inside[hatch].max() < 128
     assert inside[~hatch].min() > 250
@@ -2983,11 +2993,11 @@ def testPygfxShapeFillConcave(qWidgetFactory):
     x = (0.1, 0.9, 0.9, 0.5, 0.1)
     y = (0.1, 0.1, 0.9, 0.3, 0.9)
     plot.addShape(x, y, shape="polygon", color="black", fill=True)
-    image = _renderPygfx(plot)[0].max(axis=2)
+    image, ratio = _renderPlot(plot)
+    image = image.max(axis=2)
 
-    frame = plot._backend._plotFrame  # In device pixels
     for x, y, filled in ((0.5, 0.2, True), (0.5, 0.7, False)):
-        px, py = frame.dataToPixel(x, y)
+        px, py = _imagePixels(plot.dataToPixel(x, y), ratio)
         darkest = image[py - 20 : py + 21, px - 20 : px + 21].min()
         assert (darkest < 128) if filled else (darkest > 250), (x, y)
 
@@ -2998,10 +3008,9 @@ def testPygfxErrorBarTicks(qWidgetFactory):
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     plot.addCurve((0.5,), (0.5,), xerror=0.2, yerror=0.2, color="black", linestyle=" ")
     plot.setLimits(0, 1, 0, 1)
-    image = _renderPygfx(plot)[0]
+    image, ratio = _renderPlot(plot)
 
-    frame = plot._backend._plotFrame  # In device pixels
-    half = int(7 / 72 * frame.dotsPerInch) // 2 - 1
+    half = int(7 / 72 * plot.getWidgetHandle().getDotsPerInch()) // 2 - 1
     for x, y, vertical in (
         (0.3, 0.5, True),
         (0.5, 0.5, True),
@@ -3010,7 +3019,7 @@ def testPygfxErrorBarTicks(qWidgetFactory):
         (0.5, 0.5, False),
         (0.5, 0.7, False),
     ):
-        px, py = frame.dataToPixel(x, y)
+        px, py = _imagePixels(plot.dataToPixel(x, y), ratio)
         if vertical:
             tick = image[py - half : py + half + 1, px]
         else:
@@ -3025,11 +3034,10 @@ def testPygfxErrorBarColor(qWidgetFactory, color):
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     plot.addCurve((0.5,), (0.5,), xerror=0.2, yerror=0.2, color=color)
     plot.setLimits(0, 1, 0, 1)
-    image = _renderPygfx(plot)[0]
-    frame = plot._backend._plotFrame  # In device pixels
-    px, py = frame.dataToPixel(0.5, 0.4)
+    image, ratio = _renderPlot(plot)
+    px, py = _imagePixels(plot.dataToPixel(0.5, 0.4), ratio)
     assert image[py, px - 2 : px + 3].max(axis=1).min() < 128
-    px, py = frame.dataToPixel(0.4, 0.5)
+    px, py = _imagePixels(plot.dataToPixel(0.4, 0.5), ratio)
     assert image[py - 2 : py + 3, px].max(axis=1).min() < 128
 
 
@@ -3044,8 +3052,8 @@ def testPygfxCurveFillColor(qWidgetFactory, color, expected):
     plot.setDataBackgroundColor("black")
     plot.addCurve((0, 1), (0.5, 0.5), color=color, fill=True)
     plot.setLimits(0, 1, 0, 1)
-    image = _renderPygfx(plot)[0]
-    px, py = plot._backend._plotFrame.dataToPixel(0.5, 0.25)
+    image, ratio = _renderPlot(plot)
+    px, py = _imagePixels(plot.dataToPixel(0.5, 0.25), ratio)
     assert numpy.abs(image[py, px].astype(int) - expected).max() <= 2, image[py, px]
 
 
@@ -3057,9 +3065,9 @@ def testPygfxCurveFillLogBaseline(qWidgetFactory, baseline):
     plot.getYAxis().setScale("log")
     plot.addCurve((0, 1), (10, 10), color="red", fill=True, baseline=baseline)
     plot.setLimits(0, 1, 0.1, 100)
-    image = _renderPygfx(plot)[0]
+    image, ratio = _renderPlot(plot)
     for y in (0.2, 5):
-        px, py = plot._backend._plotFrame.dataToPixel(0.5, y)
+        px, py = _imagePixels(plot.dataToPixel(0.5, y), ratio)
         assert tuple(image[py, px]) == (255, 0, 0), y
 
 
@@ -3070,7 +3078,7 @@ def testPygfxCurveFillCrossing(qWidgetFactory, x, y):
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     plot.addCurve(x, y, color="red", fill=True, baseline=0, linestyle=" ")
     plot.setLimits(0, 1, -1, 1)
-    image = _renderPygfx(plot)[0]
+    image, ratio = _renderPlot(plot)
     points = (
         (0.25, 0.1, True),
         (0.25, -0.1, False),
@@ -3078,7 +3086,7 @@ def testPygfxCurveFillCrossing(qWidgetFactory, x, y):
         (0.75, 0.1, False),
     )
     for x, y, filled in points:
-        px, py = plot._backend._plotFrame.dataToPixel(x, y)
+        px, py = _imagePixels(plot.dataToPixel(x, y), ratio)
         assert (tuple(image[py, px]) == (255, 0, 0)) == filled, (x, y)
 
 
@@ -3091,10 +3099,11 @@ def testPygfxCurveFillEvenOdd(qWidgetFactory, x, filled):
     y = numpy.ones(len(x))
     plot.addCurve(x, y, color=(1, 0, 0, 0.5), fill=True, baseline=0, linestyle=" ")
     plot.setLimits(0, 1, 0, 2)
-    image = _renderPygfx(plot)[0].astype(int)
+    image, ratio = _renderPlot(plot)
     for xPos, expected in ((0.25, (128, 0, 0)), (0.75, (128, 0, 0) if filled else 0)):
-        px, py = plot._backend._plotFrame.dataToPixel(xPos, 0.5)
-        assert numpy.abs(image[py, px] - expected).max() <= 2, (xPos, image[py, px])
+        px, py = _imagePixels(plot.dataToPixel(xPos, 0.5), ratio)
+        pixel = image[py, px].astype(int)
+        assert numpy.abs(pixel - expected).max() <= 2, (xPos, pixel)
 
 
 def _inkCrop(coverage):
@@ -3103,26 +3112,22 @@ def _inkCrop(coverage):
     return coverage[rows.min() : rows.max() + 1, columns.min() : columns.max() + 1]
 
 
-@pytest.mark.usefixtures("use_pygfx")
+def _titleCoverage(plot: PlotWidget, text: str) -> numpy.ndarray:
+    """Set the plot title and return its cropped ink coverage"""
+    plot.setGraphTitle(text)
+    image, ratio = _renderPlot(plot)
+    top = _imagePixels(plot.getPlotBoundsInPixels(), ratio)[1] - 2  # Above the frame
+    width = image.shape[1]
+    value = image[:top, width // 4 : 3 * width // 4].min(axis=2) / 255
+    return _inkCrop(1 - value)
+
+
+@pytest.mark.usefixtures("use_opengl", "use_pygfx")
 @pytest.mark.parametrize("text", ["HHHH", "\u22121.5", r"$2\theta^2$"])
 def testPygfxTextRaster(qWidgetFactory, text):
     """The title is the OpenGL backend raster of the text, pixel for pixel"""
-    from silx.gui.utils.matplotlib import rasterMathText
-
-    plot = qWidgetFactory(PlotWidget, backend="pygfx")
-    plot.setGraphTitle(text)
-    image, _ = _renderPygfx(plot)
-
-    backend = plot._backend
-    top = int(backend._plotFrame.plotOrigin[1] - 2)  # Above the frame
-    width = image.shape[1]
-    value = image[:top, width // 4 : 3 * width // 4].min(axis=2) / 255
-    coverage = _inkCrop(1 - value)
-
-    glImage, _ = rasterMathText(
-        text, backend._getDefaultFont(), backend.getDotsPerInch()
-    )
-    glCoverage = _inkCrop(glImage / 255)
+    coverage = _titleCoverage(qWidgetFactory(PlotWidget, backend="pygfx"), text)
+    glCoverage = _titleCoverage(qWidgetFactory(PlotWidget, backend="gl"), text)
     assert coverage.shape == glCoverage.shape
     assert numpy.allclose(coverage, glCoverage, atol=0.02)
 
@@ -3133,16 +3138,16 @@ def testPygfxCanvasClosedWithWidget(qapp, qapp_utils):
     plot = PlotWidget(backend="pygfx")
     plot.show()
     qapp_utils.qWaitForWindowExposed(plot)
-    backend = plot._backend
-    assert not backend.get_closed()
+    widget = plot.getWidgetHandle()
+    assert not widget.get_closed()
 
     # The backend widget is deleted with its parent, without a close event
     plot.setAttribute(qt.Qt.WA_DeleteOnClose)
     plot.close()
     plot = None
     qapp_utils.qWait(100)
-    assert not isValid(backend)
-    assert backend.get_closed()
+    assert not isValid(widget)
+    assert widget.get_closed()
 
 
 _LARGE = 1.79e9  # A timestamp, where float32 steps are 128
@@ -3183,7 +3188,7 @@ def testPygfxLargeCoordinates(qWidgetFactory, kind):
         )
         plot.getScatter().setVisualization("solid")
     plot.setLimits(_LARGE, _LARGE + 1, _LARGE, _LARGE + 1)
-    image, ratio = _renderPygfx(plot)
+    image, ratio = _renderPlot(plot)
 
     def isDrawn(x, y):
         """Whether a line of 1 pixel or more covers that data point"""
@@ -3212,7 +3217,7 @@ def testPygfxLargeCoordinatesPick(qWidgetFactory, visualization, position):
     plot.addScatter(_LARGE + offsets[0], _LARGE + offsets[1], (0, 1, 2, 3))
     plot.getScatter().setVisualization(visualization)
     plot.setLimits(_LARGE, _LARGE + 1, _LARGE, _LARGE + 1)
-    _renderPygfx(plot)
+    _renderPlot(plot)
 
     def pick(x, y):
         px, py = plot.dataToPixel(_LARGE + x, _LARGE + y)
