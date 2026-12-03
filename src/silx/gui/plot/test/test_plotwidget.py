@@ -2428,7 +2428,6 @@ def testPygfxCurveSegmentPick(qWidgetFactory, linestyle, position, expected):
 @pytest.mark.usefixtures("use_pygfx")
 @pytest.mark.parametrize(
     "symbol,linestyle,size,expected",
-    # 6 pixels away, within half a symbol or a line of 20 points at 55 DPI and more
     [("o", " ", 20, [[0]]), ("", "-", 20, [[0]]), ("", "-", 1, [])],
 )
 def testPygfxCurvePickSize(qWidgetFactory, symbol, linestyle, size, expected):
@@ -2573,7 +2572,6 @@ def testPygfxSymbolEdges(qWidgetFactory, monkeypatch):
         widget, "getDotsPerInch", lambda: 144.0 * widget.devicePixelRatioF()
     )
     plot.setLimits(0, 100, 0, 100)
-    # Markers are at pixel corners, where the edges of odd sizes cross pixel centers
     plot.addMarker(50, 50, color="red", symbol="+").setSymbolSize(20)
     image, ratio = _renderPlot(plot)
 
@@ -2603,7 +2601,6 @@ def testPygfxLineWidth(qWidgetFactory, monkeypatch, kind, points):
     draws them, as in the OpenGL backend"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     widget = plot.getWidgetHandle()
-    # 4.25 pixels per point, so that line edges cover parts of pixels
     monkeypatch.setattr(
         widget, "getDotsPerInch", lambda: 306.0 * widget.devicePixelRatioF()
     )
@@ -2645,7 +2642,6 @@ def testPygfxCrosshair(qapp, qWidgetFactory):
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     plot.setLimits(0, 1, 0, 1)
     plot.setGraphCursor(True, color="red", linewidth=1)
-    # Sent to the canvas: moving the system cursor is unreliable
     pos = qt.QPointF(*(int(v) for v in plot.dataToPixel(0.3, 0.3)))
     event = qt.QMouseEvent(
         qt.QEvent.MouseMove, pos, pos, qt.Qt.NoButton, qt.Qt.NoButton, qt.Qt.NoModifier
@@ -2664,14 +2660,11 @@ def testPygfxCrosshair(qapp, qWidgetFactory):
 def testPygfxFrameLineWidth(qWidgetFactory, grid):
     """Frame and grid lines are 1 device pixel wide, as in the OpenGL backend"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
-    # Puts the grid line at 40 inside the pixel that dataToPixel truncates to
     plot.setLimits(0, 99, 0, 99)
     plot.setGraphGrid(grid)
     image, ratio = _renderPlot(plot)
 
-    x, y = _imagePixels(
-        plot.dataToPixel(40, 45), ratio
-    )  # Off the ticks at both pixel ratios
+    x, y = _imagePixels(plot.dataToPixel(40, 45), ratio)
     if not grid:  # Left border, on the pixel left of the plot area
         x = _imagePixels(plot.dataToPixel(0, 45), ratio)[0] - 1
     columns = numpy.nonzero(image[y, x - 5 : x + 5].min(axis=1) < 250)[0] + x - 5
@@ -2687,9 +2680,7 @@ def testPygfxGridWithoutAxes(qWidgetFactory):
     plot.setAxesDisplayed(False)
     image, ratio = _renderPlot(plot)
 
-    x, y = _imagePixels(
-        plot.dataToPixel(40, 45), ratio
-    )  # Off the ticks at both pixel ratios
+    x, y = _imagePixels(plot.dataToPixel(40, 45), ratio)
     assert image[y, x - 5 : x + 5].min() < 250
 
 
@@ -2796,7 +2787,6 @@ def testPygfxErrorBarEnds(qWidgetFactory, monkeypatch):
     """Error bars end at their points without cap, as in the OpenGL backend"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     widget = plot.getWidgetHandle()
-    # Error bars 4 pixels wide, wider than their ticks
     monkeypatch.setattr(
         widget, "getDotsPerInch", lambda: 288.0 * widget.devicePixelRatioF()
     )
@@ -2885,7 +2875,6 @@ def testPygfxMarkerDashPhase(qWidgetFactory, vertical):
     plot.setLimits(0, 1, 0, 1)
     marker = plot.addXMarker(0.5) if vertical else plot.addYMarker(0.5)
     marker.setLineStyle((0, (2, 2)))
-    # The dash period divides none of the plot margins at both pixel ratios
     marker.setLineWidth(5)
     image, ratio = _renderPlot(plot)
 
@@ -3166,7 +3155,6 @@ def testPygfxCanvasClosedWithWidget(qapp, qapp_utils):
     widget = plot.getWidgetHandle()
     assert not widget.get_closed()
 
-    # The backend widget is deleted with its parent, without a close event
     plot.setAttribute(qt.Qt.WA_DeleteOnClose)
     plot.close()
     plot = None
@@ -3175,7 +3163,7 @@ def testPygfxCanvasClosedWithWidget(qapp, qapp_utils):
     assert widget.get_closed()
 
 
-_LARGE = 1.79e9  # A timestamp, where float32 steps are 128
+_LARGE = 1.79e9
 
 
 @pytest.mark.usefixtures("use_pygfx")
