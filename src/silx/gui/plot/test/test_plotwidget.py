@@ -3061,6 +3061,21 @@ def testPygfxCurveFillCrossing(qWidgetFactory, x, y):
         assert (tuple(image[py, px]) == (255, 0, 0)) == filled, (x, y)
 
 
+@pytest.mark.usefixtures("use_pygfx")
+@pytest.mark.parametrize("x, filled", [((0, 1, 0.5), False), ((0, 1, 0.5, 1), True)])
+def testPygfxCurveFillEvenOdd(qWidgetFactory, x, filled):
+    """Where the curve goes back along x, the fill follows the even-odd rule"""
+    plot = qWidgetFactory(PlotWidget, backend="pygfx")
+    plot.setDataBackgroundColor("black")
+    y = numpy.ones(len(x))
+    plot.addCurve(x, y, color=(1, 0, 0, 0.5), fill=True, baseline=0, linestyle=" ")
+    plot.setLimits(0, 1, 0, 2)
+    image = _renderPygfx(plot)[0].astype(int)
+    for xPos, expected in ((0.25, (128, 0, 0)), (0.75, (128, 0, 0) if filled else 0)):
+        px, py = plot._backend._plotFrame.dataToPixel(xPos, 0.5)
+        assert numpy.abs(image[py, px] - expected).max() <= 2, (xPos, image[py, px])
+
+
 def _inkCrop(coverage):
     """coverage cropped to its pixels with ink"""
     rows, columns = numpy.nonzero(coverage > 0.1)
