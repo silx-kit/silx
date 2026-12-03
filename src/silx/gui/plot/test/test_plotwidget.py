@@ -2377,6 +2377,24 @@ def testPygfxLogAxesCurvePick(qWidgetFactory):
 
 
 @pytest.mark.usefixtures("use_pygfx")
+@pytest.mark.parametrize(
+    "linestyle,position,expected",
+    # Between the points, on the second segment, or on no line
+    [("-", (75, 50), [[1]]), ("-", (25, 25), []), (" ", (75, 50), [])],
+)
+def testPygfxCurveSegmentPick(qWidgetFactory, linestyle, position, expected):
+    """A line is picked between its points by the index of the segment start,
+    as in the OpenGL backend"""
+    plot = qWidgetFactory(PlotWidget, backend="pygfx")
+    plot.addCurve((0, 50, 100), (0, 100, 0), symbol="o", linestyle=linestyle)
+    plot.setLimits(0, 100, 0, 100)
+    _renderPygfx(plot)
+
+    px, py = plot.dataToPixel(*position)
+    assert [list(r.getIndices()) for r in plot.pickItems(px, py)] == expected
+
+
+@pytest.mark.usefixtures("use_pygfx")
 def testPygfxMarkerLabelBox(qWidgetFactory):
     """A marker label is the raster of its font in its padded background box"""
     from silx.gui.utils.matplotlib import rasterMathText
