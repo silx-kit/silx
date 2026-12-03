@@ -1346,9 +1346,6 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
 
     def _frameObjects(self, take):
         """Return the frame and the grid scene objects, taken with take"""
-        if self._plotFrame.margins == self._plotFrame._NoDisplayMargins:
-            return [], []
-
         w, h = self._plotFrame.size
         if w <= 2 or h <= 2:
             return [], []
@@ -1371,6 +1368,10 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
             grid = take(("grid", gridColor), _pixelLinesMesh, gridColor)
             _setPixelLines(grid, gridVertices, 1.0)
             gridObjects.append(grid)
+
+        # Hidden axes keep the grid, as GLPlotFrame.renderGrid
+        if self._plotFrame.margins == self._plotFrame._NoDisplayMargins:
+            return [], gridObjects
 
         frameObjects = []
         if len(vertices) >= 2:
