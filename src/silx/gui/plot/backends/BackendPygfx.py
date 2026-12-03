@@ -1480,13 +1480,12 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
         return size / self._plotFrame.devicePixelRatio
 
     def _lineWidth(self, width: float) -> float:
-        """Width in logical pixels of a line of width points, as GLLines2D.render"""
-        return (
-            width
-            / 72.0
-            * self._plotFrame.dotsPerInch
-            / self._plotFrame.devicePixelRatio
-        )
+        """Width in logical pixels of a line of width points, as GLLines2D.render.
+
+        glLineWidth draws no thinner than 1 device pixel, where pygfx would fade.
+        """
+        devicePixels = max(width / 72.0 * self._plotFrame.dotsPerInch, 1.0)
+        return devicePixels / self._plotFrame.devicePixelRatio
 
     def _markerObjects(self, item, take):
         """Return the scene objects of a marker, with a _MarkerSymbol for its
