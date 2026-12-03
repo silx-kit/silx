@@ -95,6 +95,24 @@ def _closeCanvas(canvasRef: weakref.ref, *args) -> None:
         canvas.close()
 
 
+class _SurfaceCloser(qt.QObject):
+    """Close a canvas before the native window it presents to is destroyed"""
+
+    def __init__(self, canvas: QRenderWidget, window: qt.QWindow):
+        super().__init__(window)
+        self._canvasRef = weakref.ref(canvas)
+        window.installEventFilter(self)
+
+    def eventFilter(self, watched, event):
+        if (
+            event.type() == qt.QEvent.PlatformSurface
+            and event.surfaceEventType()
+            == qt.QPlatformSurfaceEvent.SurfaceAboutToBeDestroyed
+        ):
+            _closeCanvas(self._canvasRef)
+        return False
+
+
 _TEXT_RASTERS: OrderedDict = OrderedDict()
 """Least recently used text rasters, as cached by the OpenGL backend"""
 
@@ -1160,9 +1178,6 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
             present_method=present_method,
             vsync=self.VSYNC,
         )
-        # The canvas closes on its close event, which a child widget deleted
-        # with its parent does not get: it would keep scheduling draws
-        self.destroyed.connect(functools.partial(_closeCanvas, weakref.ref(self)))
         BackendBase.BackendBase.__init__(self, plot, parent)
 
         # Match OpenGLWidget: a layout is needed for Qt to respect sizeHint
@@ -1188,6 +1203,16 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
         # pygfx rendering objects
         _restrictWgpuToPrimaryBackends()  # Must be done before creating the renderer
         self._renderer = _createRenderer(self)
+
+        # The canvas closes on its close event, which a child widget deleted
+        # with its parent does not get: it would keep scheduling draws.
+        # A surface must be released before Qt destroys its window, which
+        # happens before the destroyed signal.
+        window = self.windowHandle()
+        if window is None:
+            self.destroyed.connect(functools.partial(_closeCanvas, weakref.ref(self)))
+        else:
+            _SurfaceCloser(self, window)
 
         # Widget pixels over the plot area, and the transforms to them from
         # each Y axis' scaled data coordinates: both updated by _syncCamera
