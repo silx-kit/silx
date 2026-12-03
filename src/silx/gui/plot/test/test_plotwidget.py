@@ -2240,3 +2240,27 @@ def test_data_range_ignores_added_hidden_item(qapp: qt.QApplication) -> None:
     assert plot.getDataRange().x == (0, 1)
     plot.setAttribute(qt.Qt.WA_DeleteOnClose)
     plot.close()
+
+
+@pytest.mark.parametrize("plotWidget", ("mpl", "gl", "pygfx"), indirect=True)
+def test_keep_aspect_ratio_resize_back_restores_limits(
+    qapp, qapp_utils, plotWidget: PlotWidget
+):
+    """Enlarging then shrinking back a plot keeping aspect ratio restores its limits"""
+    plotWidget.setKeepDataAspectRatio(True)
+    plotWidget.addImage(numpy.arange(500 * 800).reshape(500, 800))
+    plotWidget.resize(600, 500)
+    qapp_utils.qWait(100)
+    plotWidget.resetZoom()
+    qapp_utils.qWait(100)
+    xLimits = plotWidget.getXAxis().getLimits()
+    yLimits = plotWidget.getYAxis().getLimits()
+
+    for _ in range(3):
+        plotWidget.resize(1200, 500)
+        qapp_utils.qWait(100)
+        plotWidget.resize(600, 500)
+        qapp_utils.qWait(100)
+
+    assert plotWidget.getXAxis().getLimits() == pytest.approx(xLimits)
+    assert plotWidget.getYAxis().getLimits() == pytest.approx(yLimits)

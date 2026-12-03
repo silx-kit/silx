@@ -4,6 +4,7 @@ Release Notes
 3.2.0: ????/??/??
 -----------------
 
+* `silx.gui.plot.PlotWidget`: Fixed the plot zooming out each time it is enlarged and shrunk back while keeping the data aspect ratio
 * `silx.gui.plot.PlotWidget`: Fixed resetting the zoom being slow when adding many curves (`Issue #4673 <https://github.com/silx-kit/silx/issues/4673>`_)
 * `silx.gui.plot.StatsWidget`: Fixed the statistics table being slow to fill for plots with many curves (`Issue #4673 <https://github.com/silx-kit/silx/issues/4673>`_)
 * `silx.gui.data`: Fixed the axis scales chosen by the user being reset when another NXdata is displayed (`Issue #4739 <https://github.com/silx-kit/silx/issues/4739>`_)
