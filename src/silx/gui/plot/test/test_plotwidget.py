@@ -2390,3 +2390,53 @@ def testMatplotlibPickCurveWithoutSymbol(qapp, qWidgetFactory):
 
     result = curve.pick(*plotWidget.dataToPixel(4.5, 4.5))
     assert result is not None  # Line is picked
+
+
+@pytest.mark.parametrize("scale", ("linear",))
+def testMatplotlibSolidScatterPicking(qapp, qWidgetFactory, scale):
+    """Test optimized solid scatter picking with matplotlib backend gives same result as matplotlib"""
+    from matplotlib.backend_bases import MouseEvent
+    from matplotlib.collections import TriMesh
+
+    plotWidget = qWidgetFactory(PlotWidget, backend="mpl")
+    rng = numpy.random.default_rng(seed=0)
+    # Few points for large triangles
+    x = rng.uniform(1, 100, 30)
+    y = rng.uniform(1, 100, 30)
+    scatter = plotWidget.addScatter(x, y, value=x + y)
+    scatter.setVisualization(scatter.Visualization.SOLID)
+    plotWidget.getXAxis().setScale(scale)
+    plotWidget.getYAxis().setScale(scale)
+    plotWidget.resetZoom()
+    qapp.processEvents()
+
+    backend = plotWidget._backend
+    triMesh = scatter._backendRenderer
+    assert isinstance(triMesh, TriMesh)
+
+    left, top, width, height = plotWidget.getPlotBoundsInPixels()
+    nbPicked = 0
+    # Integer pixel positions: MouseEvent display position is an integer
+    for px in numpy.linspace(left, left + width, 60).astype(int):
+        for py in numpy.linspace(top, top + height, 60).astype(int):
+            xDisplay, yDisplay = backend._qtToMplPosition(px, py)
+            mouseEvent = MouseEvent(
+                "button_press_event", backend, int(xDisplay), int(yDisplay)
+            )
+            # Same data position as BackendMatplotlibQt.pickItem
+            mouseEvent.xdata, mouseEvent.ydata = backend.pixelToData(
+                px, py, axis="left"
+            )
+            refPicked, refInfo = triMesh.contains(mouseEvent)
+            picked, info = backend._triMeshContains(triMesh, mouseEvent)
+            assert picked == refPicked, (px, py)
+            assert numpy.array_equal(
+                numpy.sort(info["ind"]), numpy.sort(refInfo.get("ind", ()))
+            ), (px, py)
+            nbPicked += int(picked)
+
+            # Check through plot item picking
+            result = scatter.pick(px, py)
+            assert (result is not None) == refPicked
+
+    assert nbPicked > 0

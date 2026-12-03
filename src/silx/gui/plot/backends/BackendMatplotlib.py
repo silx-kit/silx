@@ -1681,7 +1681,10 @@ class BackendMatplotlibQt(BackendMatplotlib, FigureCanvasQTAgg):
         mouseEvent.xdata, mouseEvent.ydata = self.pixelToData(
             x, y, axis="left" if item.axes is self.ax else "right"
         )
-        picked, info = item.contains(mouseEvent)
+        if isinstance(item, TriMesh):
+            picked, info = self._triMeshContains(item, mouseEvent)
+        else:
+            picked, info = item.contains(mouseEvent)
 
         if not picked:
             return None
@@ -1703,6 +1706,30 @@ class BackendMatplotlibQt(BackendMatplotlib, FigureCanvasQTAgg):
 
         else:  # Returns indices if any
             return info.get("ind", ())
+
+    def _triMeshContains(self, item, mouseEvent):
+        """Same as TriMesh.contains, which tests the path of each triangle
+        and is slow for large meshes.
+
+        :returns: (picked, {"ind": indices of the triangles containing the point})
+        """
+        triangulation = item._triangulation
+        triangles = triangulation.get_masked_triangles()
+        xCorners = triangulation.x[triangles]
+        yCorners = triangulation.y[triangles]
+        x, y = mouseEvent.xdata, mouseEvent.ydata
+
+        # Inside a triangle, the point is on the same side of its 3 edges
+        noneNegative = numpy.ones(len(triangles), dtype=bool)
+        nonePositive = numpy.ones(len(triangles), dtype=bool)
+        for first, second in ((0, 1), (1, 2), (2, 0)):
+            side = (xCorners[:, second] - xCorners[:, first]) * (
+                y - yCorners[:, first]
+            ) - (yCorners[:, second] - yCorners[:, first]) * (x - xCorners[:, first])
+            noneNegative &= side >= 0
+            nonePositive &= side <= 0
+        indices = numpy.flatnonzero(noneNegative | nonePositive)
+        return len(indices) > 0, {"ind": indices}
 
     # replot control
 
