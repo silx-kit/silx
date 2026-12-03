@@ -2600,6 +2600,20 @@ def testPygfxFrameLineWidth(qWidgetFactory, grid):
 
 
 @pytest.mark.usefixtures("use_pygfx")
+def testPygfxGridWithoutAxes(qWidgetFactory):
+    """The grid is drawn with the axes hidden, as in the OpenGL backend"""
+    plot = qWidgetFactory(PlotWidget, backend="pygfx")
+    plot.setLimits(0, 99, 0, 99)
+    plot.setGraphGrid(True)
+    plot.setAxesDisplayed(False)
+    image = _renderPygfx(plot)[0]
+
+    frame = plot._backend._plotFrame  # In device pixels
+    x, y = frame.dataToPixel(40, 45)  # Off the ticks at both pixel ratios
+    assert image[y, x - 5 : x + 5].min() < 250
+
+
+@pytest.mark.usefixtures("use_pygfx")
 def testPygfxTimeSeriesTickDensity(qWidgetFactory, monkeypatch):
     """Time series have 1 tick per inch, as in the OpenGL backend"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
