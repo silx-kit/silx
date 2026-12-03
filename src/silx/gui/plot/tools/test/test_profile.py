@@ -514,6 +514,8 @@ def test_closed_profile_window_stays_closed(qWidgetFactory, qapp_utils):
     plot.addImage(numpy.zeros((10, 10)))
     manager = plot.getProfileToolbar().getProfileManager()
     roi = SlowROI()
+
+
 class _ParentOnlyProfileWindow(ProfileWindow):
     def __init__(self, parent=None):
         super().__init__(parent)
