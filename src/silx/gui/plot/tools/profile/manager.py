@@ -55,7 +55,7 @@ class _RunnableComputeProfile(qt.QRunnable):
 
     :param item: Item in which the profile is computed
     :param roi: ROI defining the profile shape and other characteristics
-    :param request: Number of the request, increasing with each request
+    :param request: Number of the request, increasing with each request of the ROI
     """
 
     class Signal(qt.QObject):
@@ -499,12 +499,6 @@ class ProfileManager(qt.QObject):
         self._pendingRunners = []
         """List of ROIs which have to be updated"""
 
-        self.__requestCount = 0
-        """Number of the last profile request"""
-
-        self.__outdatedRequests = weakref.WeakKeyDictionary()
-        """Number of the newest request of each ROI whose result is outdated"""
-
         self.__reentrantResults = {}
         """Store reentrant result to avoid to skip some of them
         cause the implementation uses a QEventLoop."""
@@ -781,7 +775,7 @@ class ProfileManager(qt.QObject):
 
     def __removeProfile(self, profileRoi):
         """Remove a ROI from the manager."""
-        self.__outdatedRequests[profileRoi] = self.__requestCount
+        profileRoi._discardProfileRequests()
         window = self._disconnectProfileWindow(profileRoi)
         if window is not None:
             geometry = window.geometry()
@@ -843,15 +837,16 @@ class ProfileManager(qt.QObject):
         if item is None or not isinstance(item, profileRoi.ITEM_KIND):
             # This item is not compatible with this profile
             profileRoi._setPlotItem(None)
-            self.__outdatedRequests[profileRoi] = self.__requestCount
+            profileRoi._discardProfileRequests()
             profileWindow = profileRoi.getProfileWindow()
             if profileWindow is not None:
                 profileWindow.setProfile(None)
             return
 
         profileRoi._setPlotItem(item)
-        self.__requestCount += 1
-        runner = _RunnableComputeProfile(item, profileRoi, self.__requestCount)
+        runner = _RunnableComputeProfile(
+            item, profileRoi, profileRoi._newProfileRequest()
+        )
         runner.runnerFinished.connect(self.__runnerFinished)
         self._pendingRunners.append(runner)
         threadPool.start(runner)
@@ -862,10 +857,9 @@ class ProfileManager(qt.QObject):
             self._pendingRunners.remove(runner)
 
         roi = runner.getRoi()
-        if runner.getRequest() <= self.__outdatedRequests.get(roi, 0):
+        if not roi._acceptProfileResult(runner.getRequest()):
             # A more recent result of this ROI was displayed or discarded
             return
-        self.__outdatedRequests[roi] = runner.getRequest()
 
         profileData = runner.getProfileData()
         if profileData is None:
@@ -901,7 +895,7 @@ class ProfileManager(qt.QObject):
         self._plotRef = None
         self._roiManagerRef = None
         for runner in self._pendingRunners:
-            self.__outdatedRequests[runner.getRoi()] = self.__requestCount
+            runner.getRoi()._discardProfileRequests()
         self._pendingRunners = []
 
     def setPlotItem(self, item):
