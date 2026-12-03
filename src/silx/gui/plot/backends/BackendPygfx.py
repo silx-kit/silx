@@ -239,6 +239,18 @@ class _SRGBBlender(Blender):
         return kwargs
 
 
+def _createRenderer(target, pixelScale: float = 1) -> gfx.WgpuRenderer:
+    """Renderer drawing as the OpenGL backend"""
+    # No distance sorting: objects are drawn in scene order
+    # Device resolution without post-processing, as the OpenGL backend:
+    # supersampling and DDAA would blur text, images and thin lines
+    renderer = gfx.WgpuRenderer(
+        target, sort_objects=False, pixel_scale=pixelScale, ppaa="none"
+    )
+    renderer._blender = _SRGBBlender()  # pygfx has no public option
+    return renderer
+
+
 def _lineStyleToDashOffsetPattern(linestyle):
     """Convert a silx linestyle to its dash (offset, pattern)"""
     if linestyle is None or isinstance(linestyle, str):
@@ -1121,13 +1133,7 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
 
         # pygfx rendering objects
         _restrictWgpuToPrimaryBackends()  # Must be done before creating the renderer
-        # No distance sorting: objects are drawn in scene order
-        # Device resolution without post-processing, as the OpenGL backend:
-        # supersampling and DDAA would blur text, images and thin lines
-        self._renderer = gfx.WgpuRenderer(
-            self, sort_objects=False, pixel_scale=1, ppaa="none"
-        )
-        self._renderer._blender = _SRGBBlender()  # pygfx has no public option
+        self._renderer = _createRenderer(self)
 
         # Widget pixels over the plot area, and the transforms to them from
         # each Y axis' scaled data coordinates: both updated by _syncCamera
@@ -1251,6 +1257,9 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
     # Drawing ###############################################################
 
     def _draw(self):
+        self._render(self._renderer)
+
+    def _render(self, renderer: gfx.WgpuRenderer):
         plot = self._plotRef()
         if plot is None:
             return
@@ -1276,7 +1285,7 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
                 (self._overlayScene, self._plotCamera, plotRect),
             )
             for index, (scene, camera, rect) in enumerate(passes):
-                self._renderer.render(
+                renderer.render(
                     scene,
                     camera,
                     rect=rect,
@@ -2245,9 +2254,14 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
         if fileFormat not in ["png", "ppm", "svg", "tif", "tiff"]:
             raise NotImplementedError("Unsupported format: %s" % fileFormat)
 
-        # Force a synchronous render
-        self._draw()
-        snapshot = self._renderer.snapshot()  # (H, W, 4) RGBA uint8
+        # Render offscreen, as the OpenGL backend: the canvas surface belongs
+        # to the canvas draw cycle and has no size while the widget is hidden
+        target = gfx.Texture(
+            dim=2, size=(self.width(), self.height(), 1), format="rgba8unorm"
+        )
+        renderer = _createRenderer(target, pixelScale=self.getDevicePixelRatio())
+        self._render(renderer)
+        snapshot = renderer.snapshot()  # (H, W, 4) RGBA uint8
 
         # Drop the alpha channel: saveImageToFile expects (H, W, 3) RGB
         data = numpy.ascontiguousarray(snapshot[:, :, :3])

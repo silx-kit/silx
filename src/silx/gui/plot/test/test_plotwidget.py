@@ -2644,6 +2644,29 @@ def testPygfxGridWithoutAxes(qWidgetFactory):
 
 
 @pytest.mark.usefixtures("use_pygfx")
+def testPygfxSaveGraphHidden(qapp, tmp_path):
+    """saveGraph renders a plot that is not shown"""
+    plot = PlotWidget(backend="pygfx")
+    plot.setAttribute(qt.Qt.WA_DeleteOnClose)
+    try:
+        plot.resize(200, 100)
+        plot.addCurve((0, 1), (0, 1), color="red", linewidth=4)
+        filename = str(tmp_path / "plot.png")
+        assert plot.saveGraph(filename)
+    finally:
+        plot.close()
+        qapp.processEvents()
+
+    image = qt.QImage(filename, "png").convertToFormat(qt.QImage.Format_RGB32)
+    red = [
+        image.pixelColor(x, y) == qt.QColor("red")
+        for x in range(image.width())
+        for y in range(image.height())
+    ]
+    assert any(red)
+
+
+@pytest.mark.usefixtures("use_pygfx")
 def testPygfxTimeSeriesTickDensity(qWidgetFactory, monkeypatch):
     """Time series have 1 tick per inch, as in the OpenGL backend"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
