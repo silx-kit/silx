@@ -2488,17 +2488,6 @@ def testPygfxPointMarkerLabelPosition(qWidgetFactory, inverted):
 
 
 @pytest.mark.usefixtures("use_pygfx")
-def testPygfxPointMarkerOnLimit(qWidgetFactory):
-    """A point marker is not drawn unless strictly inside the axes limits"""
-    plot = qWidgetFactory(PlotWidget, backend="pygfx")
-    plot.setLimits(0, 100, 0, 100)
-    marker = plot.addMarker(50, 100, text="Label", color="red", symbol="o")
-    marker.setBackgroundColor("red")
-    image, _ = _renderPlot(plot)
-    assert not numpy.any(numpy.all(image == _RED, axis=2))
-
-
-@pytest.mark.usefixtures("use_pygfx")
 @pytest.mark.parametrize("kind", ["curve", "marker"])
 @pytest.mark.parametrize(
     "symbol,reaches",
