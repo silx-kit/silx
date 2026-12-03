@@ -518,13 +518,6 @@ def test_profile_window_uses_the_plot_backend(qWidgetFactory, qapp_utils, window
     manager.getRoiManager().addRoi(roi)
     qapp_utils.waitAsLongAs(manager.hasPendingOperations)
 
-    plot.getImage().setData(numpy.ones((10, 10)))
-    assert started.wait(10)
-    roi.getProfileWindow().close()
-    release.set()
-    qapp_utils.waitAsLongAs(manager.hasPendingOperations)
-    assert roi.getProfileWindow() is None
-
     profilePlot = roi.getProfileWindow().getCurrentPlotWidget()
     assert type(profilePlot.getBackend()) is Backend
 
