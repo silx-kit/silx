@@ -425,14 +425,16 @@ def _vertexColorsToFloatRGBA(color: numpy.ndarray, alpha: float) -> numpy.ndarra
     return rgba
 
 
-def _material(cls, *args, **kwargs):
+def _material(cls, *args, blending: dict | None = None, **kwargs):
     """Create a pygfx material that blends and ignores the depth buffer.
 
     Items are drawn in silx order, so the paint order alone decides what is on
     top: with depth testing, the first object drawn would win at equal depth.
-    Blending is the only alpha method _SRGBBlender supports.
+    Blending is the only alpha method _SRGBBlender supports: blending holds the
+    blend factors that differ from those of the "blend" mode.
     """
-    return cls(*args, alpha_mode="blend", depth_test=False, **kwargs)
+    alphaConfig = {"mode": "blend", "method": "blended", **(blending or {})}
+    return cls(*args, alpha_config=alphaConfig, depth_test=False, **kwargs)
 
 
 def _setPositions(geometry: gfx.Geometry, points) -> None:
@@ -801,11 +803,11 @@ class _PygfxCurveItem:
 
     @staticmethod
     def _buildFill(x, y, baseline, color):
-        """Build the mesh between curve and baseline, in scaled coordinates.
+        """Build the fill between curve and baseline, in scaled coordinates.
 
-        Each finite segment fills the area between its curve and baseline edges,
-        split where they cross. Where segments overlap along x, as when x goes
-        back, their areas add up, whereas OpenGL's even-odd stencil empties them.
+        Each finite segment covers the area between its curve and baseline edges,
+        split where they cross. As OpenGL's stencil, the fill takes the pixels
+        that an odd number of these covers hit, as when x goes back.
         """
         finite = numpy.isfinite(x) & numpy.isfinite(y) & numpy.isfinite(baseline)
         i = numpy.nonzero(finite[:-1] & finite[1:])[0]
@@ -827,9 +829,54 @@ class _PygfxCurveItem:
         positions[:, 0] = numpy.stack((x0, x0, px, qx, x1, x1), axis=1).ravel()
         positions[:, 1] = numpy.stack((y0, b0, py, qy, b1, y1), axis=1).ravel()
         indices = numpy.arange(len(positions), dtype=numpy.int32).reshape(-1, 3)
-        geom = gfx.Geometry(positions=positions, indices=indices)
-        mat = _material(gfx.MeshBasicMaterial, color=color, side="both")
-        return gfx.Mesh(geom, mat)
+        covers = gfx.Geometry(positions=positions, indices=indices)
+        (xMin, yMin, _), (xMax, yMax, _) = positions.min(axis=0), positions.max(axis=0)
+        box = gfx.Geometry(
+            positions=numpy.array(
+                ((xMin, yMin, 0), (xMax, yMin, 0), (xMax, yMax, 0), (xMin, yMax, 0)),
+                dtype=numpy.float32,
+            ),
+            indices=numpy.array(((0, 1, 2), (0, 2, 3)), dtype=numpy.int32),
+        )
+
+        # The target alpha is the stencil: set to 1 in the box, inverted by
+        # each cover, set to 1 - fill alpha where it is 0, then the color is
+        # blended by 1 - target alpha, which sets it back to 1
+        red, green, blue, alpha = color.rgba
+        keepColor = {"color_src": "zero", "color_dst": "one"}
+        steps = (
+            (box, 1, {**keepColor, "alpha_src": "one", "alpha_dst": "zero"}),
+            (
+                covers,
+                1,
+                {**keepColor, "alpha_src": "one-minus-dst-alpha", "alpha_dst": "zero"},
+            ),
+            (
+                box,
+                1 - alpha,
+                {**keepColor, "alpha_src": "one-minus-dst-alpha", "alpha_dst": "one"},
+            ),
+            (
+                box,
+                1,
+                {
+                    "color_src": "one-minus-dst-alpha",
+                    "color_dst": "dst-alpha",
+                    "alpha_src": "one",
+                    "alpha_dst": "one",
+                },
+            ),
+        )
+        group = gfx.Group()
+        for geom, stepAlpha, blending in steps:
+            mat = _material(
+                gfx.MeshBasicMaterial,
+                color=gfx.Color(red, green, blue, stepAlpha),
+                side="both",
+                blending=blending,
+            )
+            group.add(gfx.Mesh(geom, mat))
+        return group
 
 
 # Image item ##################################################################
