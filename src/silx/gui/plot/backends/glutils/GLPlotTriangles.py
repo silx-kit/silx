@@ -105,7 +105,6 @@ class GLPlotTriangles(GLPlotItem):
 
         self.xMin, self.xMax = min_max(x, finite=True)
         self.yMin, self.yMax = min_max(y, finite=True)
-        # float32 steps are 128 at a timestamp: keep vertices relative to the minimum
         self.offset = (
             0.0 if self.xMin is None else self.xMin,
             0.0 if self.yMin is None else self.yMin,
@@ -192,7 +191,6 @@ class GLPlotTriangles(GLPlotItem):
             self._PROGRAM.uniforms["matrix"],
             1,
             gl.GL_TRUE,
-            # Translated in float64: float32 would lose a large offset
             (context.matrix @ mat4Translate(*self.offset)).astype(numpy.float32),
         )
 
