@@ -247,6 +247,14 @@ def _lineStyleToDashOffsetPattern(linestyle):
     return float(offset), () if pattern is None else tuple(pattern)
 
 
+def _gapDashOffsetPattern(offset: float, pattern: tuple) -> tuple[float, tuple]:
+    """Dash (offset, pattern) drawing only the gaps of the dashes (offset, pattern).
+
+    OpenGL draws the gap color between the dashes, not under them.
+    """
+    return (offset - pattern[0]) % sum(pattern), pattern[1:] + pattern[:1]
+
+
 # WGSL ports of the alphaSymbol functions of glutils.GLPlotCurve.Points2D.
 # They set alpha from q, the pixel center offset to the symbol center with
 # y downward as gl_PointCoord, and size, both in device pixels.
@@ -663,7 +671,7 @@ class _PygfxCurveItem:
             uniformColor = gfx.Color(rgba[0], rgba[1], rgba[2], rgba[3] * alpha)
 
         # Sub-objects are drawn in the order they are added, as in GLPlotCurve:
-        # fill, error bars, lines (gap color under the dashes), then symbols
+        # fill, error bars, lines (gap color, then dashes), then symbols
 
         # Fill between curve and baseline, none for per vertex colors as in OpenGL
         if fill and len(x) >= 2 and not perVertexColor:
@@ -704,10 +712,15 @@ class _PygfxCurveItem:
 
             geom = gfx.Geometry(positions=positions, **lineKwargs)
 
-            # Gap color line under the dashed line
             if gapcolor is not None and dashPattern:
-                gapRgba = colors.rgba(gapcolor)
-                gapMat = _material(_GLLineMaterial, aa=True, color=gfx.Color(*gapRgba))
+                gapOffset, gapPattern = _gapDashOffsetPattern(dashOffset, dashPattern)
+                gapMat = _material(
+                    _GLLineMaterial,
+                    aa=True,
+                    color=gfx.Color(*colors.rgba(gapcolor)),
+                    dash_pattern=gapPattern,
+                    dash_offset=gapOffset,
+                )
                 self.lineMaterials.append((gapMat, linewidth))
                 self.group.add(gfx.Line(geom, gapMat))
 
@@ -1634,10 +1647,13 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
             if shape != "polylines":
                 points = numpy.append(points, points[:1], axis=0)
             lines = []
-            # The gap color line under the dashed line, as in OpenGL
             if item["gapcolor"] is not None and item["dashpattern"]:
-                gap = len(points), item["gapcolor"]
-                lines.append(take(("gap", *gap), _pixelLine, *gap))
+                gap = (
+                    len(points),
+                    item["gapcolor"],
+                    *_gapDashOffsetPattern(item["dashoffset"], item["dashpattern"]),
+                )
+                lines.append(take(("line", *gap), _pixelLine, *gap))
             style = len(points), color, item["dashoffset"], item["dashpattern"]
             lines.append(take(("line", *style), _pixelLine, *style))
             for line in lines:
