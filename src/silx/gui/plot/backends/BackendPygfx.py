@@ -60,7 +60,7 @@ from ..._geometry import segmentTrianglesIntersection
 from ...utils.matplotlib import rasterMathText
 from ._PlotFrameCore import PlotFrame2DCore
 from ._PlotImageFile import saveImageToFile
-from .utils import findDimToKeep, ensureAspectRatio
+from .utils import findDimToKeep, ensureAspectRatio, pickCurveIndices
 from silx.gui.colors import RGBAColorType
 
 _logger = logging.getLogger(__name__)
@@ -2126,34 +2126,23 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
             self._plotFrame.xAxis.applyScale((xPick0, xPick1)) - item.offset[0]
         )
         yPick0, yPick1 = yAxis.applyScale((yPick0, yPick1)) - item.offset[1]
-        xPickMin = min(xPick0, xPick1)
-        xPickMax = max(xPick0, xPick1)
-        yPickMin = min(yPick0, yPick1)
-        yPickMax = max(yPick0, yPick1)
-
         # Get curve data from the line geometry
         if item._lineObj is not None:
             positions = item._lineObj.geometry.positions.data
-            xData = positions[:, 0]
-            yData = positions[:, 1]
         elif item._pointsObj is not None:
             positions = item._pointsObj.geometry.positions.data
-            xData = positions[:, 0]
-            yData = positions[:, 1]
         else:
             return None
 
-        # Find points within the pick area
-        indices = numpy.where(
-            (xData >= xPickMin)
-            & (xData <= xPickMax)
-            & (yData >= yPickMin)
-            & (yData <= yPickMax)
-        )[0]
-
-        if len(indices) > 0:
-            return indices
-        return None
+        return pickCurveIndices(
+            positions[:, 0],
+            positions[:, 1],
+            min(xPick0, xPick1),
+            min(yPick0, yPick1),
+            max(xPick0, xPick1),
+            max(yPick0, yPick1),
+            segments=item._lineObj is not None,
+        )
 
     def _pickImage(self, item, dataPos):
         """Pick an image item."""
