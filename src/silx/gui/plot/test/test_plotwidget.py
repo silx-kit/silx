@@ -2243,11 +2243,7 @@ def test_data_range_ignores_added_hidden_item(qapp: qt.QApplication) -> None:
 
 
 def _renderGl(plot: PlotWidget) -> numpy.ndarray:
-    """Draw the OpenGL backend now and return its RGB image
-
-    Lines are checked as drawn, not as dark: Mesa 17 llvmpipe (Windows CI)
-    draws the first smooth line segment at about 14% opacity.
-    """
+    """Draw the OpenGL backend now and return its RGB image"""
     widget = plot.getWidgetHandle().findChild(qt.QOpenGLWidget)
     return convertQImageToArray(widget.grabFramebuffer())[..., :3]
 
@@ -2293,7 +2289,7 @@ def testGlShapeNotFinite(qWidgetFactory):
 @pytest.mark.usefixtures("use_opengl")
 def testGlTrianglesLargeCoordinates(qWidgetFactory):
     """Triangles at large coordinates are drawn and picked as precisely as near 0"""
-    large = 1.79e9  # A timestamp, where float32 steps are 128
+    large = 1.79e9
     plot = qWidgetFactory(PlotWidget, backend="gl")
     corners = numpy.array(((0.25, 0.75, 0.25, 0.75), (0.25, 0.25, 0.75, 0.75)))
     plot.addScatter(
