@@ -44,6 +44,7 @@ from .CustomNxdataWidget import CustomNxDataToolBar
 from ..utils import parseutils
 from ..._utils import nfs_cache_refresh
 from silx.gui.utils import projecturl
+from silx.gui.widgets.ColorSchemeMenu import ColorSchemeMenu
 from .DataPanel import DataPanel
 from .CustomPlotSelectionWindow import CustomPlotSelectionWindow
 
@@ -837,6 +838,7 @@ class Viewer(qt.QMainWindow):
         optionMenu.addMenu(self._plotImageOrientationMenu)
         optionMenu.addMenu(self._plotBackendMenu)
         optionMenu.addAction(self._useMplTightLayout)
+        optionMenu.addMenu(ColorSchemeMenu(optionMenu))
         optionMenu.aboutToShow.connect(self.__updateOptionMenu)
 
         viewMenu = self.menuBar().addMenu("&Views")
