@@ -448,19 +448,39 @@ class TestSceneWidgetPicking(TestCaseQt, ParametricTestCase):
         camera = self.widget.viewport.camera.extrinsic
         camera.position = camera.position * (1, 1, 0.5)
         self.qapp.processEvents()
-        self.widget.grab()  # Force a render so the depth buffer is filled
 
-        # Position inside the 100x100 px indicator area (top-right corner),
-        # chosen away from the indicator's axes so it lands on a background
-        # pixel.
-        position = self.widget.width() - 100 + 15, 85
-        picking = list(self.widget.pickItems(*position))
-        self.assertEqual(len(picking), 1)  # An object is behind the indicator
+        def depthAt(position):
+            self.widget.grab()  # Render, so that the depth buffer is filled
+            self.widget.makeCurrent()
+            return self.widget.viewport._pickNdcZGL(*position)
 
-        # The click is detected on the object under the indicator: the
-        # indicator is an overlay that does not hide the scene behind it.
+        # Positions in the 100x100 px indicator area (top-right corner):
+        # the center of the disc, where the axes start, and a position on
+        # the disc only.
+        width = self.widget.width()
+        positions = {"center": (width - 50, 50), "off-center": (width - 85, 85)}
+
+        self.widget.setOrientationIndicatorVisible(False)
+        sceneDepths = {name: depthAt(pos) for name, pos in positions.items()}
+        self.widget.setOrientationIndicatorVisible(True)
+
         clicked = []
         self.widget.sigSceneClicked.connect(lambda x, y: clicked.append((x, y)))
-        self.mouseClick(self.widget, qt.Qt.LeftButton, pos=position)
-        self.qapp.processEvents()
-        self.assertTrue(clicked)
+        for name, position in positions.items():
+            with self.subTest(name):
+                picking = list(self.widget.pickItems(*position))
+                self.assertEqual(len(picking), 1)  # An object is behind
+
+                # The indicator keeps the depth of the scene behind it
+                self.assertEqual(depthAt(position), sceneDepths[name])
+
+                clicked.clear()
+                self.mouseClick(self.widget, qt.Qt.LeftButton, pos=position)
+                self.qapp.processEvents()
+                self.assertTrue(clicked)
+
+        # The axes of the indicator are drawn on top of the scene
+        image = convertQImageToArray(self.widget.grab().toImage())
+        red, green, blue = image[:100, -100:, :3].astype(int).transpose(2, 0, 1)
+        self.assertTrue(((red > 200) & (green < 60) & (blue < 60)).any())
+        self.assertTrue(((green > 200) & (red < 60) & (blue < 60)).any())
