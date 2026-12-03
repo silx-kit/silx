@@ -2545,10 +2545,20 @@ def testPygfxSymbolEdges(qWidgetFactory, monkeypatch):
 @pytest.mark.usefixtures("use_pygfx")
 @pytest.mark.parametrize(
     "kind,points",
-    [("curve", 3), ("errorbar", 1), ("shape", 3), ("overlay", 1), ("marker", 3)],
+    [
+        ("curve", 3),
+        ("curve", 0.1),
+        ("errorbar", 1),
+        ("shape", 3),
+        ("shape", 0.1),
+        ("overlay", 1),
+        ("marker", 3),
+        ("marker", 0.1),
+    ],
 )
 def testPygfxLineWidth(qWidgetFactory, monkeypatch, kind, points):
-    """Line widths are in points, as in the OpenGL backend"""
+    """Line widths are in points, and at least 1 device pixel as glLineWidth
+    draws them, as in the OpenGL backend"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     backend = plot._backend
     # 4.25 pixels per point, so that line edges cover parts of pixels
@@ -2557,7 +2567,9 @@ def testPygfxLineWidth(qWidgetFactory, monkeypatch, kind, points):
     )
     plot.setLimits(0, 100, 0, 100)
     if kind == "curve":
-        plot.addCurve((10, 90), (50, 50), color="red", linewidth=3, resetzoom=False)
+        plot.addCurve(
+            (10, 90), (50, 50), color="red", linewidth=points, resetzoom=False
+        )
     elif kind == "errorbar":
         plot.addCurve(
             (50,), (50,), xerror=20, color="red", linestyle=" ", resetzoom=False
@@ -2572,7 +2584,7 @@ def testPygfxLineWidth(qWidgetFactory, monkeypatch, kind, points):
             linewidth=points,
         )
     else:
-        plot.addYMarker(50, color="red").setLineWidth(3)
+        plot.addYMarker(50, color="red").setLineWidth(points)
     image, ratio = _renderPygfx(plot)
 
     # Frame coordinates are in device pixels
@@ -2580,7 +2592,7 @@ def testPygfxLineWidth(qWidgetFactory, monkeypatch, kind, points):
     top, height = backend._plotFrame.plotOrigin[1], backend._plotFrame.plotSize[1]
     # Red over white, inside the frame and off the ticks
     coverage = 1 - image[top + 1 : top + height - 1, x, 1] / 255
-    width = points * 4.25 * ratio
+    width = max(points * 4.25 * ratio, 1)
     assert abs(numpy.count_nonzero(coverage > 0.5) - width) <= 1
     # Anti-aliased edges add no ink
     assert abs(coverage.sum() - width) <= 0.1
