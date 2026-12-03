@@ -2254,11 +2254,12 @@ def _renderGl(plot: PlotWidget) -> numpy.ndarray:
 
 @pytest.mark.usefixtures("use_opengl")
 @pytest.mark.parametrize("shape", ["hline", "vline"])
-def testGlShapeAxisLine(qWidgetFactory, shape):
+@pytest.mark.parametrize("x, y", [((0.2, 0.4), (0.3, 0.6)), (0.4, 0.6)])
+def testGlShapeAxisLine(qWidgetFactory, shape, x, y):
     """hline and vline shapes cross the plot area at their last point"""
     plot = qWidgetFactory(PlotWidget, backend="gl")
     plot.setLimits(0, 1, 0, 1)
-    plot.addShape((0.2, 0.4), (0.3, 0.6), shape=shape, fill=False, linewidth=3)
+    plot.addShape(x, y, shape=shape, fill=False, linewidth=3)
     image = _renderGl(plot)
 
     frame = plot._backend._plotFrame  # In device pixels
