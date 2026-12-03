@@ -2217,10 +2217,15 @@ def test_data_range_ignores_added_hidden_item(qapp: qt.QApplication) -> None:
     plot.close()
 
 
-def _renderGl(plot: PlotWidget) -> numpy.ndarray:
-    """Draw the OpenGL backend now and return its RGB image"""
-    widget = plot.getWidgetHandle().findChild(qt.QOpenGLWidget)
-    return convertQImageToArray(widget.grabFramebuffer())[..., :3]
+def _renderGl(plot: PlotWidget) -> tuple[numpy.ndarray, float]:
+    """Draw the plot now and return its RGB image and device pixel ratio"""
+    pixmap = plot.grab()
+    return convertQImageToArray(pixmap.toImage())[..., :3], pixmap.devicePixelRatio()
+
+
+def _devicePixels(values, ratio: float) -> tuple[int, ...]:
+    """Round widget pixel values to device pixels"""
+    return tuple(round(value * ratio) for value in values)
 
 
 @pytest.mark.usefixtures("use_opengl")
@@ -2231,14 +2236,14 @@ def testGlShapeAxisLine(qWidgetFactory, shape, x, y):
     plot = qWidgetFactory(PlotWidget, backend="gl")
     plot.setLimits(0, 1, 0, 1)
     plot.addShape(x, y, shape=shape, fill=False, linewidth=3)
-    image = _renderGl(plot)
+    image, ratio = _renderGl(plot)
 
-    frame = plot._backend._plotFrame  # In device pixels
-    x, y = frame.dataToPixel(0.4, 0.6)
-    axis = 1 if shape == "vline" else 0
-    start = frame.plotOrigin[axis]
-    pixels = numpy.arange(start, start + frame.plotSize[axis])
-    line = image[pixels, x] if axis else image[y, pixels]
+    col, row = _devicePixels(plot.dataToPixel(0.4, 0.6), ratio)
+    left, top, width, height = _devicePixels(plot.getPlotBoundsInPixels(), ratio)
+    if shape == "hline":
+        line = image[row, left : left + width]
+    else:
+        line = image[top : top + height, col]
     assert line.max() < 255
 
 
@@ -2251,14 +2256,13 @@ def testGlShapeNotFinite(qWidgetFactory):
     plot.addShape(x, y, legend="polylines", shape="polylines", fill=False)
     # Not drawn, as its last point is not finite
     plot.addShape((1, 9), (5, numpy.nan), legend="hline", shape="hline", fill=False)
-    image = _renderGl(plot)
+    image, ratio = _renderGl(plot)
 
-    frame = plot._backend._plotFrame  # In device pixels
     for y in (2, 8):
-        x, y = frame.dataToPixel(5, y)
-        assert image[y - 1 : y + 2, x].min() < 255
-    x, y = frame.dataToPixel(5, 5)
-    assert image[y - 1 : y + 2, x].min() == 255
+        col, row = _devicePixels(plot.dataToPixel(5, y), ratio)
+        assert image[row - 1 : row + 2, col].min() < 255
+    col, row = _devicePixels(plot.dataToPixel(5, 5), ratio)
+    assert image[row - 1 : row + 2, col].min() == 255
 
 
 @pytest.mark.usefixtures("use_opengl")
@@ -2275,11 +2279,10 @@ def testGlTrianglesLargeCoordinates(qWidgetFactory):
     )
     plot.getScatter().setVisualization("solid")
     plot.setLimits(large, large + 1, large, large + 1)
-    image = _renderGl(plot)
+    image, ratio = _renderGl(plot)
 
-    frame = plot._backend._plotFrame  # In device pixels
     for x, y, inside in ((0.5, 0.5, True), (0.1, 0.9, False), (0.9, 0.1, False)):
-        col, row = frame.dataToPixel(large + x, large + y)
+        col, row = _devicePixels(plot.dataToPixel(large + x, large + y), ratio)
         assert numpy.array_equal(image[row, col], (255, 0, 0)) == inside, (x, y)
 
     px, py = plot.dataToPixel(large + 0.7, large + 0.3)
