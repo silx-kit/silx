@@ -426,12 +426,13 @@ def _vertexColorsToFloatRGBA(color: numpy.ndarray, alpha: float) -> numpy.ndarra
 
 
 def _material(cls, *args, **kwargs):
-    """Create a pygfx material that ignores the depth buffer.
+    """Create a pygfx material that blends and ignores the depth buffer.
 
     Items are drawn in silx order, so the paint order alone decides what is on
     top: with depth testing, the first object drawn would win at equal depth.
+    Blending is the only alpha method _SRGBBlender supports.
     """
-    return cls(*args, depth_test=False, **kwargs)
+    return cls(*args, alpha_mode="blend", depth_test=False, **kwargs)
 
 
 def _setPositions(geometry: gfx.Geometry, points) -> None:
