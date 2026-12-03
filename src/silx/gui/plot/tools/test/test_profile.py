@@ -7,6 +7,7 @@ from silx.gui import qt
 from silx.gui.utils.testutils import qWaitForWindowExposedAndActivate
 
 from silx.gui.plot import PlotWindow, Plot1D, Plot2D, Profile
+from silx.gui.plot.backends.BackendMatplotlib import BackendMatplotlibQt
 from silx.gui.plot.StackView import StackView
 from silx.gui.plot.tools.profile import rois
 from silx.gui.plot.tools.profile import editors
@@ -458,6 +459,29 @@ def test_outdated_profile_is_not_displayed(qWidgetFactory, qapp_utils):
     profilePlot = roi.getProfileWindow().getCurrentPlotWidget()
     # The latest requested profile method is the one displayed.
     assert profilePlot.getGraphTitle() == "sum"
+
+
+class _ParentOnlyProfileWindow(ProfileWindow):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+
+
+@pytest.mark.parametrize("windowClass", (ProfileWindow, _ParentOnlyProfileWindow))
+def test_profile_window_uses_the_plot_backend(qWidgetFactory, qapp_utils, windowClass):
+    class Backend(BackendMatplotlibQt):
+        pass
+
+    plot = qWidgetFactory(Plot2D, backend=Backend)
+    plot.addImage(numpy.arange(100).reshape(10, 10))
+    manager = plot.getProfileToolbar().getProfileManager()
+    manager.setProfileWindowClass(windowClass)
+    roi = rois.ProfileImageHorizontalLineROI()
+    roi.setPosition(5)
+    manager.getRoiManager().addRoi(roi)
+    qapp_utils.waitAsLongAs(manager.hasPendingOperations)
+
+    profilePlot = roi.getProfileWindow().getCurrentPlotWidget()
+    assert type(profilePlot.getBackend()) is Backend
 
 
 @pytest.mark.parametrize("with_mask", (True, False))
