@@ -103,6 +103,10 @@ class ProfileWindow(qt.QMainWindow):
 
     The content can be described using :meth:`setRoiProfile` if the source of
     the profile is a profile ROI, and :meth:`setProfile` for the data content.
+
+    :param parent: The parent widget, usually the profiled plot
+    :param backend: The backend of the profile plots, by default the one of
+        parent if it is a :class:`PlotWidget`
     """
 
     sigClose = qt.Signal()
@@ -111,6 +115,9 @@ class ProfileWindow(qt.QMainWindow):
 
     def __init__(self, parent=None, backend=None):
         qt.QMainWindow.__init__(self, parent=parent, flags=qt.Qt.Dialog)
+
+        if backend is None and isinstance(parent, PlotWidget):
+            backend = type(parent.getBackend())
 
         self.setWindowTitle("Profile window")
         self._plot1D = None
