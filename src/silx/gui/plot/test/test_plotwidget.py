@@ -2733,6 +2733,32 @@ def testPygfxNoLineStyle(qWidgetFactory, kind):
 
 
 @pytest.mark.usefixtures("use_pygfx")
+@pytest.mark.parametrize("kind", ["curve", "shape"])
+def testPygfxGapColorBetweenDashes(qWidgetFactory, kind):
+    """The gap color is drawn only between the dashes, as in the OpenGL backend"""
+    plot = qWidgetFactory(PlotWidget, backend="pygfx")
+    plot.setLimits(0, 1, 0, 1)
+    style = dict(color=(0, 0, 1, 0.5), linestyle=(1, (2, 1, 3, 2)), linewidth=4)
+    if kind == "curve":
+        plot.addCurve((0, 1), (0.5, 0.5), **style)
+        plot.getCurve().setLineGapColor("red")
+    else:
+        plot.addShape(
+            (0, 1), (0.5, 0.5), shape="polylines", fill=False, gapcolor="red", **style
+        )
+    image = _renderPygfx(plot)[0].astype(int)
+
+    frame = plot._backend._plotFrame  # In device pixels
+    left, width = frame.plotOrigin[0], frame.plotSize[0]
+    row = image[frame.dataToPixel(0.5, 0.5)[1], left : left + width]
+    dash = (row[:, 1] > 64) & (row[:, 2] > 192)  # Translucent blue over white
+    gap = (row[:, 0] > 192) & (row[:, 1] < 64) & (row[:, 2] < 64)
+    assert dash.any() and gap.any()
+    # Only the pixels where a dash meets a gap may mix them
+    assert numpy.count_nonzero(~(dash | gap)) <= numpy.count_nonzero(numpy.diff(gap))
+
+
+@pytest.mark.usefixtures("use_pygfx")
 @pytest.mark.parametrize("vertical", [False, True])
 def testPygfxMarkerDashPhase(qWidgetFactory, vertical):
     """Marker dashes start at the widget edge, as in the OpenGL backend"""
