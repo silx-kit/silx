@@ -483,6 +483,8 @@ class _ProfileCrossROI(roi_items.HandleBasedROI, core.ProfileRoiMixIn):
     _plotShape = "point"
     """Plot shape which is used for the first interaction"""
 
+    LIMITS_AXES = {"x", "y"}
+
     def __init__(self, parent=None):
         roi_items.HandleBasedROI.__init__(self, parent=parent)
         core.ProfileRoiMixIn.__init__(self, parent=parent)
