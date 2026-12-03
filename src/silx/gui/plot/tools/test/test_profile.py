@@ -499,23 +499,6 @@ def test_profile_is_displayed_while_a_newer_one_is_computed(qWidgetFactory, qapp
     assert displayed() == 2
 
 
-def test_closed_profile_window_stays_closed(qWidgetFactory, qapp_utils):
-    started = threading.Event()
-    release = threading.Event()
-
-    class SlowROI(rois.ProfileImageHorizontalLineROI):
-        def computeProfile(self, item):
-            if item.getData(copy=False)[0, 0] == 1:
-                started.set()
-                release.wait(10)
-            return super().computeProfile(item)
-
-    plot = qWidgetFactory(Plot2D)
-    plot.addImage(numpy.zeros((10, 10)))
-    manager = plot.getProfileToolbar().getProfileManager()
-    roi = SlowROI()
-
-
 class _ParentOnlyProfileWindow(ProfileWindow):
     def __init__(self, parent=None):
         super().__init__(parent)
