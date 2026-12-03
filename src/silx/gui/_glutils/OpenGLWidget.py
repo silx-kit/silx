@@ -38,6 +38,7 @@ import logging
 import sys
 
 from .. import qt
+from ..qt.inspect import isValid
 from ..utils.glutils import isOpenGLAvailable
 from .._glutils import gl
 
@@ -48,9 +49,6 @@ _logger = logging.getLogger(__name__)
 def _logErrorOnce(message: str) -> None:
     _logger.error(message)
 
-
-_contexts = set()
-"""Contexts of the initialized widgets, until Qt destroys them"""
 
 _contextBeforeCollection = None
 
@@ -63,15 +61,18 @@ def _keepContextAcrossCollection(phase: str, info: dict) -> None:
     """
     global _contextBeforeCollection
     if phase == "start":
-        context = qt.QOpenGLContext.currentContext() if _contexts else None
-        _contextBeforeCollection = (
-            (context, context.surface()) if context in _contexts else None
-        )
-    elif _contextBeforeCollection is not None:
-        context, surface = _contextBeforeCollection
-        _contextBeforeCollection = None
-        if context in _contexts and qt.QOpenGLContext.currentContext() is not context:
-            context.makeCurrent(surface)
+        _contextBeforeCollection = qt.QOpenGLContext.currentContext()
+        return
+    context, _contextBeforeCollection = _contextBeforeCollection, None
+    if (
+        context is None
+        or not isValid(context)
+        or qt.QOpenGLContext.currentContext() is context
+    ):
+        return
+    surface = context.surface()
+    if surface is not None:
+        context.makeCurrent(surface)
 
 
 gc.callbacks.append(_keepContextAcrossCollection)
@@ -218,14 +219,6 @@ else:
             if parent is None:
                 _logger.error("_OpenGLWidget has no parent")
                 return
-
-            if not self.__legacy:
-                context = self.context()
-                if context not in _contexts:
-                    _contexts.add(context)
-                    context.aboutToBeDestroyed.connect(
-                        functools.partial(_contexts.discard, context)
-                    )
 
             # Check OpenGL version
             if self.getOpenGLVersion() >= self.getRequestedOpenGLVersion():
