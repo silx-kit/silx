@@ -2871,11 +2871,12 @@ def testPygfxMarkerDashPhase(qWidgetFactory, vertical):
 
 @pytest.mark.usefixtures("use_pygfx")
 @pytest.mark.parametrize("shape", ["hline", "vline"])
-def testPygfxShapeAxisLine(qWidgetFactory, shape):
+@pytest.mark.parametrize("x, y", [((0.2, 0.4), (0.3, 0.6)), (0.4, 0.6)])
+def testPygfxShapeAxisLine(qWidgetFactory, shape, x, y):
     """hline and vline shapes cross the plot area at their last point"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     plot.setLimits(0, 1, 0, 1)
-    plot.addShape((0.2, 0.4), (0.3, 0.6), shape=shape, fill=False, linewidth=3)
+    plot.addShape(x, y, shape=shape, fill=False, linewidth=3)
     image = _renderPygfx(plot)[0]
 
     frame = plot._backend._plotFrame  # In device pixels
