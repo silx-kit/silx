@@ -151,9 +151,6 @@ class _GLLineMaterial(gfx.LineMaterial):
 @register_wgpu_render_function(gfx.Line, _GLLineMaterial)
 class _GLLineShader(LineShader):
     def get_code(self):
-        # pygfx rounds dash ends, which lengthens dashes by the line width,
-        # caps lines beyond their end points and broken joins, and takes the
-        # square root of edge coverages, which blending in sRGB makes darker
         return (
             super()
             .get_code()
@@ -170,8 +167,6 @@ class _GLLineShader(LineShader):
         )
 
     def bake_function(self, wobject, camera, logical_size):
-        # pygfx measures dashes over the canvas size instead of the render
-        # rect the shader draws into, which shrinks them in the plot area
         super().bake_function(wobject, camera, camera._view_size)
 
 
@@ -193,8 +188,6 @@ class _SRGBVertexMeshMaterial(gfx.MeshBasicMaterial):
 @register_wgpu_render_function(gfx.Mesh, _SRGBVertexMeshMaterial)
 class _SRGBVertexMeshShader(MeshShader):
     def get_code(self):
-        # pygfx takes mesh vertex colors as physical: convert them after their
-        # interpolation, which OpenGL does between sRGB colors
         return (
             super()
             .get_code()
@@ -260,8 +253,7 @@ class _SRGBBlender(Blender):
 def _createRenderer(target, pixelScale: float = 1) -> gfx.WgpuRenderer:
     """Renderer drawing as the OpenGL backend"""
     # No distance sorting: objects are drawn in scene order
-    # Device resolution without post-processing, as the OpenGL backend:
-    # supersampling and DDAA would blur text, images and thin lines
+    # Device resolution without post-processing, as the OpenGL backend
     renderer = gfx.WgpuRenderer(
         target, sort_objects=False, pixel_scale=pixelScale, ppaa="none"
     )
@@ -278,10 +270,7 @@ def _lineStyleToDashOffsetPattern(linestyle):
 
 
 def _gapDashOffsetPattern(offset: float, pattern: tuple) -> tuple[float, tuple]:
-    """Dash (offset, pattern) drawing only the gaps of the dashes (offset, pattern).
-
-    OpenGL draws the gap color between the dashes, not under them.
-    """
+    """Dash (offset, pattern) drawing only the gaps of the dashes (offset, pattern)"""
     return (offset - pattern[0]) % sum(pattern), pattern[1:] + pattern[:1]
 
 
@@ -348,11 +337,8 @@ def _symbolMaterial(symbol, color, colorMode) -> gfx.PointsMarkerMaterial | None
     """Material drawing symbol as the OpenGL backend, None for no symbol.
 
     Its size is left to BackendPygfx._symbolSize at draw time.
-
-    pygfx takes a signed distance d and makes the opacity sqrt(0.5 - d),
-    so the distance returned here gives the OpenGL symbol alpha.
     Only fragments in the OpenGL point are drawn: those centered in
-    [-size/2, size/2) along x and y upward, with a margin for float errors.
+    [-size/2, size/2) along x and y upward.
     """
     alpha = _SYMBOL_ALPHAS.get(symbol)
     if alpha is None:
@@ -409,11 +395,7 @@ _MarkerSymbol = namedtuple("_MarkerSymbol", "symbol color size position")
 
 
 def _dataOffset(x: numpy.ndarray, y: numpy.ndarray) -> numpy.ndarray:
-    """Finite minimum of x and y, or 0, to subtract from vertices before float32.
-
-    float32 steps are 128 at a timestamp, so items keep their vertices relative
-    to this offset, as GLPlotCurve2D does.
-    """
+    """Finite minimum of x and y, or 0, to subtract from vertices before float32"""
     offset = numpy.zeros(2)
     for index, values in enumerate((x, y)):
         finite = values[numpy.isfinite(values)]
@@ -446,8 +428,6 @@ def _vertexColorsToFloatRGBA(color: numpy.ndarray, alpha: float) -> numpy.ndarra
 def _material(cls, *args, blending: dict | None = None, **kwargs):
     """Create a pygfx material that blends and ignores the depth buffer.
 
-    Items are drawn in silx order, so the paint order alone decides what is on
-    top: with depth testing, the first object drawn would win at equal depth.
     Blending is the only alpha method _SRGBBlender supports: blending holds the
     blend factors that differ from those of the "blend" mode.
     """
@@ -495,11 +475,7 @@ def _pixelLinesMesh(color) -> gfx.Mesh:
 
 def _setPixelLines(mesh: gfx.Mesh, vertices, width: float) -> None:
     """Set the segments between pairs of screen vertices, filled as glLineWidth
-    draws them, into a mesh of _pixelLinesMesh.
-
-    pygfx lines get no thinner than 1.415 pixels, so a 1 pixel line covers 1
-    or 2 pixels depending on where it falls: fill rectangles of width instead.
-    """
+    draws them, into a mesh of _pixelLinesMesh"""
     start, end = numpy.asarray(vertices, numpy.float64).reshape(-1, 2, 2).swapaxes(0, 1)
     direction = end - start
     length = numpy.linalg.norm(direction, axis=1, keepdims=True)
@@ -568,11 +544,9 @@ _HATCH_STEP = 20
 def _hatchSegments(points, height: int, box) -> numpy.ndarray:
     """Return the vertices of the hatch segments inside a polygon of pixels.
 
-    OpenGL draws the hatch at the pixels of column px and row py from the top
-    with px + py + 1 = height mod 20, centered on the lines X + Y = c where
-    c = height mod 20, inside the polygon by the even-odd rule of its stencil.
-    As OpenGL fills only its viewport, the segments are clipped to the box
-    (left, top, right, bottom) so that their count is bounded by its size.
+    As the OpenGL hatch, the segments lie on the lines where X + Y equals height
+    modulo 20, inside the polygon by the even-odd rule, clipped to the box
+    (left, top, right, bottom).
     """
     left, top, right, bottom = box
     points = numpy.asarray(points, dtype=numpy.float64)
@@ -619,12 +593,11 @@ def _setChildren(group: gfx.Group, objects: list) -> None:
 class _SceneObjects:
     """Scene objects in pixels of an owner, kept from one draw to the next.
 
-    Creating pygfx objects costs far more than updating them: a draw takes
-    each object it shows by a key of the arguments it is created from, which
-    creates it only if none of the last draws left one with that key, and
-    updates it in place. An object is dropped once _KEPT_DRAWS draws in a row
-    did not take it, so that one shown again soon, as a tick label panned out
-    and back, is not created again.
+    A draw takes each object it shows by a key of the arguments it is created
+    from, which creates it only if none of the last draws left one with that
+    key, and updates it in place. An object is dropped once _KEPT_DRAWS draws
+    in a row did not take it, so that one shown again soon, as a tick label
+    panned out and back, is not created again.
     """
 
     _KEPT_DRAWS = 16
@@ -1204,10 +1177,6 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
         _restrictWgpuToPrimaryBackends()  # Must be done before creating the renderer
         self._renderer = _createRenderer(self)
 
-        # The canvas closes on its close event, which a child widget deleted
-        # with its parent does not get: it would keep scheduling draws.
-        # A surface must be released before Qt destroys its window, which
-        # happens before the destroyed signal.
         window = self.windowHandle()
         if window is None:
             self.destroyed.connect(functools.partial(_closeCanvas, weakref.ref(self)))
@@ -1512,7 +1481,6 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
                 with item.sceneObjects.draw() as take:
                     objects = self._shapeObjects(item, take)
             else:
-                # Translated in float64: float32 would lose a large offset
                 matrix = self._dataToPixelMatrices[item.yaxis].copy()
                 matrix[:2, 3] += matrix[:2, :2] @ item.offset
                 item.group.local.matrix = matrix
@@ -1536,11 +1504,7 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
 
     def _mergeSymbols(self, take, objects: list) -> list:
         """Return objects with each run of _MarkerSymbol of the same symbol,
-        color and size replaced by its points, taken with take.
-
-        A run is drawn in its order in a single draw call, instead of one per
-        marker.
-        """
+        color and size replaced by its points, taken with take"""
         merged = []
         for style, run in itertools.groupby(
             objects, lambda o: o[:3] if isinstance(o, _MarkerSymbol) else None
@@ -1568,10 +1532,7 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
         return size / self._plotFrame.devicePixelRatio
 
     def _lineWidth(self, width: float) -> float:
-        """Width in logical pixels of a line of width points, as GLLines2D.render.
-
-        glLineWidth draws no thinner than 1 device pixel, where pygfx would fade.
-        """
+        """Width in logical pixels of a line of width points, as GLLines2D.render"""
         devicePixels = max(width / 72.0 * self._plotFrame.dotsPerInch, 1.0)
         return devicePixels / self._plotFrame.devicePixelRatio
 
@@ -2334,8 +2295,7 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
         if fileFormat not in ["png", "ppm", "svg", "tif", "tiff"]:
             raise NotImplementedError("Unsupported format: %s" % fileFormat)
 
-        # Render offscreen, as the OpenGL backend: the canvas surface belongs
-        # to the canvas draw cycle and has no size while the widget is hidden
+        # Render offscreen, as the OpenGL backend
         target = gfx.Texture(
             dim=2, size=(self.width(), self.height(), 1), format="rgba8unorm"
         )
