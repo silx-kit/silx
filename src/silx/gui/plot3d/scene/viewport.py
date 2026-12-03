@@ -367,11 +367,12 @@ class Viewport(event.Notifier):
         gl.glEnable(gl.GL_LINE_SMOOTH)
 
         if self.background is None:
-            # A viewport without a background is an overlay rendered on top of
-            # another viewport (e.g. the scene under the orientation indicator).
-            # It must not clear the framebuffer nor the depthbuffer, so that the
-            # content and depth of whatever is behind it stay available
+            # Overlay (e.g. the orientation indicator): keep the depth buffer
+            # of the scene, so that a click on the scene behind it is detected.
             gl.glClear(gl.GL_STENCIL_BUFFER_BIT)
+
+            # Draw the overlay on top of the scene, without changing the depth buffer.
+            gl.glDisable(gl.GL_DEPTH_TEST)
         else:
             gl.glClearColor(*self.background)
 
