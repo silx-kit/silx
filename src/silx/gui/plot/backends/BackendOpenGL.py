@@ -1169,8 +1169,8 @@ class BackendOpenGL(BackendBase.BackendBase, glu.OpenGLWidget):
     def addShape(
         self, x, y, shape, color, fill, overlay, linestyle, linewidth, gapcolor
     ):
-        x = numpy.asarray(x)
-        y = numpy.asarray(y)
+        x = numpy.atleast_1d(x)
+        y = numpy.atleast_1d(y)
 
         xMin = x.min()
         if numpy.isfinite(xMin) and not axis_scale.isValid(
