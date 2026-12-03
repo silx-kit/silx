@@ -1546,10 +1546,11 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
         pixelOffset = 3
 
         if xCoord is not None and yCoord is not None:
-            # Point marker, drawn only strictly inside the limits as in OpenGL
+            # Point marker without text, drawn only strictly inside the limits
+            # as in OpenGL; the plot area rect clips the text of the others
             xmin, xmax = self._plot.getXAxis().getLimits()
             ymin, ymax = self._plot.getYAxis(axis=yAxis).getLimits()
-            if not xmin < xCoord < xmax or not ymin < yCoord < ymax:
+            if text is None and (not xmin < xCoord < xmax or not ymin < yCoord < ymax):
                 return [], None
             pixelPos = self._plotFrame.dataToPixel(xCoord, yCoord, axis=yAxis)
             if pixelPos is None:
