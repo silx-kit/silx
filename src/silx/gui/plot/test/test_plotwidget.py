@@ -3163,6 +3163,25 @@ def testPygfxCanvasClosedWithWidget(qapp, qapp_utils):
     assert widget.get_closed()
 
 
+@pytest.mark.usefixtures("use_opengl", "use_pygfx")
+def testPygfxCanvasClosedAfterOpenGLPlot(qapp_utils):
+    """pygfx plots shown after an OpenGL plot are deleted again and again"""
+    for _ in range(3):
+        plots = PlotWidget(backend="gl"), PlotWidget(backend="pygfx")
+        for plot in plots:
+            plot.setAttribute(qt.Qt.WA_DeleteOnClose)
+            plot.show()
+            qapp_utils.qWaitForWindowExposed(plot)
+            qapp_utils.qWait(100)
+        widget = plots[1].getWidgetHandle()
+        for plot in plots:
+            plot.close()
+        plots = plot = None
+        qapp_utils.qWait(100)
+        assert not isValid(widget)
+        assert widget.get_closed()
+
+
 _LARGE = 1.79e9
 
 
