@@ -36,6 +36,7 @@ from silx.gui.widgets.UrlSelectionTable import UrlSelectionTable
 from ..utils import parseutils
 from silx.gui.plot.tools.profile.manager import ProfileManager
 from silx.gui.plot.tools.compare.profile import ProfileImageDirectedLineROI
+from silx.gui.widgets.ColorSchemeMenu import ColorSchemeMenu
 
 try:
     import PIL
@@ -63,6 +64,17 @@ class CompareImagesWindow(qt.QMainWindow):
 
         silxIcon = icons.getQIcon("silx")
         self.setWindowIcon(silxIcon)
+
+        fileMenu = self.menuBar().addMenu("&File")
+
+        action = qt.QAction("E&xit", self)
+        action.setShortcut(qt.QKeySequence.Quit)
+        action.setStatusTip("Exit the application")
+        action.triggered.connect(self.close)
+        fileMenu.addAction(action)
+
+        optionMenu = self.menuBar().addMenu("&Options")
+        optionMenu.addMenu(ColorSchemeMenu(self))
 
         self._plot = CompareImages(parent=self, backend=backend)
         self._plot.setAutoResetZoom(False)
