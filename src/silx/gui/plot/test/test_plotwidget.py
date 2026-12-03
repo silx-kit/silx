@@ -2395,6 +2395,26 @@ def testPygfxCurveSegmentPick(qWidgetFactory, linestyle, position, expected):
 
 
 @pytest.mark.usefixtures("use_pygfx")
+@pytest.mark.parametrize(
+    "symbol,linestyle,size,expected",
+    # 6 pixels away, within half a symbol or a line of 20 points at 55 DPI and more
+    [("o", " ", 20, [[0]]), ("", "-", 20, [[0]]), ("", "-", 1, [])],
+)
+def testPygfxCurvePickSize(qWidgetFactory, symbol, linestyle, size, expected):
+    """The pick area covers the symbols and the line width, as in the OpenGL backend"""
+    plot = qWidgetFactory(PlotWidget, backend="pygfx")
+    curve = plot.addCurve(
+        (25, 75), (50, 50), symbol=symbol, linestyle=linestyle, linewidth=size
+    )
+    curve.setSymbolSize(size)
+    plot.setLimits(0, 100, 0, 100)
+    _renderPygfx(plot)
+
+    px, py = plot.dataToPixel(25, 50)
+    assert [list(r.getIndices()) for r in plot.pickItems(px + 6, py + 6)] == expected
+
+
+@pytest.mark.usefixtures("use_pygfx")
 def testPygfxMarkerLabelBox(qWidgetFactory):
     """A marker label is the raster of its font in its padded background box"""
     from silx.gui.utils.matplotlib import rasterMathText

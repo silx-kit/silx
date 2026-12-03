@@ -769,6 +769,12 @@ class _PygfxCurveItem:
             self._pointsObj = gfx.Points(geom, mat)
             self.group.add(self._pointsObj)
 
+        self.pickSize = max(
+            symbolsize if self._pointsObj is not None else 0.0,
+            linewidth if dashPattern is not None else 0.0,
+        )
+        """Size in points of the symbol or the line width, the larger, picked around"""
+
     @staticmethod
     def _errorBarVertices(x, y, xerror, yerror):
         """X and Y error bars vertices, laid out as in GLPlotCurve's _ErrorBars.
@@ -2157,7 +2163,8 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
 
     def _pickCurve(self, item, x, y):
         """Pick a curve item."""
-        offset = self._PICK_OFFSET
+        qtDpi = self.getDotsPerInch() / self.getDevicePixelRatio()
+        offset = max(self._PICK_OFFSET, item.pickSize / 72.0 * qtDpi / 2.0)
 
         inAreaPos = self._mouseInPlotArea(x - offset, y - offset)
         dataPos = self._plot.pixelToData(
