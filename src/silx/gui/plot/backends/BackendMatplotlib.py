@@ -1682,42 +1682,33 @@ class BackendMatplotlibQt(BackendMatplotlib, FigureCanvasQTAgg):
             x, y, axis="left" if item.axes is self.ax else "right"
         )
         if isinstance(item, TriMesh):
-            picked, info = self._triMeshContains(item, mouseEvent)
-        else:
-            picked, info = item.contains(mouseEvent)
+            return self._pickTriMesh(item, mouseEvent)
 
+        picked, info = item.contains(mouseEvent)
         if not picked:
             return None
+        return info.get("ind", ())  # Returns indices if any
 
-        elif isinstance(item, TriMesh):
-            # Convert selected triangle to data point indices
-            triangulation = item._triangulation
-            indices = triangulation.get_masked_triangles()[info["ind"][0]]
+    def _pickTriMesh(self, item, mouseEvent):
+        """Returns the indices of the points of the triangle under the mouse.
 
-            # Sort picked triangle points by distance to mouse
-            # from furthest to closest to put closest point last
-            # This is to be somewhat consistent with last scatter point
-            # being the top one.
-            xdata, ydata = self.pixelToData(x, y, axis="left")
-            dists = (triangulation.x[indices] - xdata) ** 2 + (
-                triangulation.y[indices] - ydata
-            ) ** 2
-            return indices[numpy.flip(numpy.argsort(dists), axis=0)]
+        This does the same test as TriMesh.contains, which tests the path of
+        each triangle and is slow for large meshes.
 
-        else:  # Returns indices if any
-            return info.get("ind", ())
-
-    def _triMeshContains(self, item, mouseEvent):
-        """Same as TriMesh.contains, which tests the path of each triangle
-        and is slow for large meshes.
-
-        :returns: (picked, {"ind": indices of the triangles containing the point})
+        :returns: Indices of the triangle points sorted from furthest to
+            closest to the mouse, or None if no triangle is picked
         """
         triangulation = item._triangulation
         triangles = triangulation.get_masked_triangles()
-        xCorners = triangulation.x[triangles]
-        yCorners = triangulation.y[triangles]
-        x, y = mouseEvent.xdata, mouseEvent.ydata
+        # Test in display coordinates, where triangle edges are straight lines
+        # (they are not in data coordinates with log or asinh axes)
+        with numpy.errstate(invalid="ignore", divide="ignore"):
+            corners = item.get_transform().transform(
+                numpy.column_stack((triangulation.x, triangulation.y))
+            )
+        xCorners = corners[:, 0][triangles]
+        yCorners = corners[:, 1][triangles]
+        x, y = mouseEvent.x, mouseEvent.y
 
         # Inside a triangle, the point is on the same side of its 3 edges
         noneNegative = numpy.ones(len(triangles), dtype=bool)
@@ -1728,8 +1719,21 @@ class BackendMatplotlibQt(BackendMatplotlib, FigureCanvasQTAgg):
             ) - (yCorners[:, second] - yCorners[:, first]) * (x - xCorners[:, first])
             noneNegative &= side >= 0
             nonePositive &= side <= 0
-        indices = numpy.flatnonzero(noneNegative | nonePositive)
-        return len(indices) > 0, {"ind": indices}
+        pickedTriangles = numpy.flatnonzero(noneNegative | nonePositive)
+        if len(pickedTriangles) == 0:
+            return None
+
+        # Convert selected triangle to data point indices
+        indices = triangles[pickedTriangles[0]]
+
+        # Sort picked triangle points by distance to mouse
+        # from furthest to closest to put closest point last
+        # This is to be somewhat consistent with last scatter point
+        # being the top one.
+        dists = (triangulation.x[indices] - mouseEvent.xdata) ** 2 + (
+            triangulation.y[indices] - mouseEvent.ydata
+        ) ** 2
+        return indices[numpy.flip(numpy.argsort(dists), axis=0)]
 
     # replot control
 

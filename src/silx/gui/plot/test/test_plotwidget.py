@@ -2392,27 +2392,34 @@ def testMatplotlibPickCurveWithoutSymbol(qapp, qWidgetFactory):
     assert result is not None  # Line is picked
 
 
-@pytest.mark.parametrize("scale", ("linear",))
-def testMatplotlibSolidScatterPicking(qapp, qWidgetFactory, scale):
-    """Test optimized solid scatter picking with matplotlib backend gives same result as matplotlib"""
+@pytest.mark.parametrize("scale", ("linear", "log", "asinh"))
+def testMatplotlibTrianglesPicking(qapp, qWidgetFactory, scale):
+    """Test optimized triangles picking with matplotlib backend gives same result as matplotlib"""
     from matplotlib.backend_bases import MouseEvent
-    from matplotlib.collections import TriMesh
+    from matplotlib.tri import Triangulation
 
     plotWidget = qWidgetFactory(PlotWidget, backend="mpl")
+    plotWidget.getXAxis().setScale(scale)
+    plotWidget.getYAxis().setScale(scale)
+    plotWidget.getXAxis().setLimits(0.5, 110)
+    plotWidget.getYAxis().setLimits(0.5, 110)
+    qapp.processEvents()
+
     rng = numpy.random.default_rng(seed=0)
     # Few points for large triangles
     x = rng.uniform(1, 100, 30)
     y = rng.uniform(1, 100, 30)
-    scatter = plotWidget.addScatter(x, y, value=x + y)
-    scatter.setVisualization(scatter.Visualization.SOLID)
-    plotWidget.getXAxis().setScale(scale)
-    plotWidget.getYAxis().setScale(scale)
-    plotWidget.resetZoom()
-    qapp.processEvents()
-
+    # Solid scatter is only displayed with linear axes:
+    # Add triangles directly through the backend to test non-linear axes
     backend = plotWidget._backend
-    triMesh = scatter._backendRenderer
-    assert isinstance(triMesh, TriMesh)
+    triangles = Triangulation(x, y).triangles
+    triMesh = backend.addTriangles(
+        x,
+        y,
+        triangles,
+        color=numpy.ones((len(x), 4)),
+        alpha=1.0,
+    )
 
     left, top, width, height = plotWidget.getPlotBoundsInPixels()
     nbPicked = 0
@@ -2423,20 +2430,30 @@ def testMatplotlibSolidScatterPicking(qapp, qWidgetFactory, scale):
             mouseEvent = MouseEvent(
                 "button_press_event", backend, int(xDisplay), int(yDisplay)
             )
-            # Same data position as BackendMatplotlibQt.pickItem
-            mouseEvent.xdata, mouseEvent.ydata = backend.pixelToData(
-                px, py, axis="left"
-            )
             refPicked, refInfo = triMesh.contains(mouseEvent)
-            picked, info = backend._triMeshContains(triMesh, mouseEvent)
-            assert picked == refPicked, (px, py)
-            assert numpy.array_equal(
-                numpy.sort(info["ind"]), numpy.sort(refInfo.get("ind", ()))
-            ), (px, py)
-            nbPicked += int(picked)
-
-            # Check through plot item picking
-            result = scatter.pick(px, py)
-            assert (result is not None) == refPicked
+            result = backend.pickItem(px, py, triMesh)
+            assert (result is not None) == refPicked, (px, py)
+            if refPicked:
+                refIndices = triangles[refInfo["ind"][0]]
+                assert numpy.array_equal(numpy.sort(result), numpy.sort(refIndices)), (
+                    px,
+                    py,
+                )
+                nbPicked += 1
 
     assert nbPicked > 0
+
+
+def testMatplotlibSolidScatterPicking(qapp, qWidgetFactory):
+    """Test solid scatter picking with matplotlib backend"""
+    plotWidget = qWidgetFactory(PlotWidget, backend="mpl")
+    scatter = plotWidget.addScatter((0, 1, 0, 1), (0, 0, 1, 1), value=(0, 1, 2, 3))
+    scatter.setVisualization(scatter.Visualization.SOLID)
+    plotWidget.getXAxis().setLimits(-1, 2)
+    plotWidget.getYAxis().setLimits(-1, 2)
+    qapp.processEvents()
+
+    result = scatter.pick(*plotWidget.dataToPixel(0.9, 0.95))
+    assert result is not None
+    assert result.getIndices()[-1] == 3  # Closest point last
+    assert scatter.pick(*plotWidget.dataToPixel(1.5, 0.5)) is None
