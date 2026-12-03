@@ -33,6 +33,8 @@ import functools
 import traceback
 from types import TracebackType
 
+from packaging.version import Version
+
 import silx.io.nxdata
 from silx.io.utils import _get_local_file_path
 from silx.gui import qt
@@ -838,7 +840,8 @@ class Viewer(qt.QMainWindow):
         optionMenu.addMenu(self._plotImageOrientationMenu)
         optionMenu.addMenu(self._plotBackendMenu)
         optionMenu.addAction(self._useMplTightLayout)
-        optionMenu.addMenu(ColorSchemeMenu(optionMenu))
+        if Version(qt.qVersion()) >= Version("6.8.0"):
+            optionMenu.addMenu(ColorSchemeMenu(optionMenu))
         optionMenu.aboutToShow.connect(self.__updateOptionMenu)
 
         viewMenu = self.menuBar().addMenu("&Views")

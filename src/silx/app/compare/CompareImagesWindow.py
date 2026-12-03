@@ -28,6 +28,8 @@ import logging
 import numpy
 import os.path
 
+from packaging.version import Version
+
 import silx.io
 from silx.gui import icons
 from silx.gui import qt
@@ -73,8 +75,9 @@ class CompareImagesWindow(qt.QMainWindow):
         action.triggered.connect(self.close)
         fileMenu.addAction(action)
 
-        optionMenu = self.menuBar().addMenu("&Options")
-        optionMenu.addMenu(ColorSchemeMenu(self))
+        if Version(qt.qVersion()) >= Version("6.8.0"):
+            optionMenu = self.menuBar().addMenu("&Options")
+            optionMenu.addMenu(ColorSchemeMenu(self))
 
         self._plot = CompareImages(parent=self, backend=backend)
         self._plot.setAutoResetZoom(False)

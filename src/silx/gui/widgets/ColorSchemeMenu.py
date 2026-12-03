@@ -1,15 +1,21 @@
+from packaging.version import Version
+
 from silx.gui import _qtawesome
 from silx.gui import qt
 
 
 class ColorSchemeMenu(qt.QMenu):
-    """Menu allowing to change the application color scheme"""
+    """Menu allowing to change the application color scheme
+
+    It requires Qt >= 6.8.
+    """
 
     def __init__(self, parent: qt.QWidget | None = None) -> None:
         super().__init__(parent)
         self.setTitle("Color scheme")
 
-        if qt.BINDING == "PyQt5":
+        if qt.BINDING == "PyQt5" or Version(qt.qVersion()) < Version("6.8.0"):
+            # Qt >= 6.8 is needed for QStyleHints.setColorScheme
             self.setEnabled(False)
 
         self._actionGroup = qt.QActionGroup(self)
