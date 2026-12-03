@@ -1037,8 +1037,8 @@ class _PygfxShapeItem(dict):
         if shape not in ("polygon", "rectangle", "line", "vline", "hline", "polylines"):
             raise NotImplementedError(f"Unsupported shape {shape}")
 
-        x = numpy.asarray(x)
-        y = numpy.asarray(y)
+        x = numpy.atleast_1d(x)
+        y = numpy.atleast_1d(y)
 
         if shape == "rectangle":
             xMin, xMax = x
