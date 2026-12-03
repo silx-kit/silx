@@ -28,6 +28,7 @@ __license__ = "MIT"
 __date__ = "17/04/2020"
 
 import typing
+from typing import Literal
 import numpy
 import weakref
 
@@ -90,7 +91,7 @@ class ProfileRoiMixIn:
     ITEM_KIND = None
     """Define the plot item which can be used with this profile ROI"""
 
-    LIMITS_AXES = ("x", "y")
+    LIMITS_AXES: set[Literal["x", "y"]] = {"x", "y"}
     """Plot axes ("x", "y") whose limits the profile depends on.
 
     The profile is recomputed when the limits of one of these axes change.
