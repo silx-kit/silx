@@ -28,8 +28,8 @@ __date__ = "12/10/2018"
 
 import logging
 import os.path
-import qtawesome
 
+from silx.gui import _qtawesome
 from silx.gui import qt
 from silx.gui.data.DataViewerFrame import DataViewerFrame
 
@@ -44,9 +44,13 @@ class _HeaderFrame(qt.QFrame):
 
         layout = qt.QHBoxLayout()
         layout.addWidget(self._qLineEdit)
-        self._button = qt.QPushButton(
-            icon=qtawesome.icon("mdi6.content-copy", active="mdi6.check")
+        self._button = qt.QPushButton()
+        self._button.setIcon(
+            _qtawesome.icon(
+                "mdi6.content-copy", active="mdi6.check", parent=self._button
+            )
         )
+
         self._button.setFlat(True)
 
         layout.addWidget(self._button)
