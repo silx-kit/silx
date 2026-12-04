@@ -658,8 +658,6 @@ class _PygfxCurveItem:
         self.pointMaterials = []
         """Points materials with their symbol and size in points, sized at draw time"""
         self.group = gfx.Group()
-        self._lineObj = None
-        self._pointsObj = None
 
         self.offset = _dataOffset(x, y)
         """Data coordinates of the group origin, which vertices are relative to"""
@@ -740,14 +738,14 @@ class _PygfxCurveItem:
                 dash_offset=dashOffset,
             )
             self.lineMaterials.append((mat, linewidth))
-            self._lineObj = gfx.Line(geom, mat)
-            self.group.add(self._lineObj)
+            self.group.add(gfx.Line(geom, mat))
 
         # Symbol / Points
         mat = _symbolMaterial(
             symbol, uniformColor, "vertex" if perVertexColor else "uniform"
         )
-        if mat is not None:
+        hasSymbols = mat is not None
+        if hasSymbols:
             positions = numpy.zeros((len(x), 3), dtype=numpy.float32)
             positions[:, 0] = x
             positions[:, 1] = y
@@ -758,14 +756,17 @@ class _PygfxCurveItem:
 
             geom = gfx.Geometry(positions=positions, **pointKwargs)
             self.pointMaterials.append((mat, symbol, symbolsize))
-            self._pointsObj = gfx.Points(geom, mat)
-            self.group.add(self._pointsObj)
+            self.group.add(gfx.Points(geom, mat))
 
         self.pickSize = max(
-            symbolsize if self._pointsObj is not None else 0.0,
+            symbolsize if hasSymbols else 0.0,
             linewidth if dashPattern is not None else 0.0,
         )
         """Size in points of the symbol or the line width, the larger, picked around"""
+        self.pickSegments = dashPattern is not None
+        """Whether the segments between vertices are picked, not only the vertices"""
+        self.pickVertices = (x, y) if hasSymbols or self.pickSegments else None
+        """Vertices relative to offset, None if the curve has no symbol nor line"""
 
     @staticmethod
     def _errorBarVertices(x, y, xerror, yerror):
@@ -2153,6 +2154,9 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
 
     def _pickCurve(self, item, x, y):
         """Pick a curve item."""
+        if item.pickVertices is None:
+            return None
+
         qtDpi = self.getDotsPerInch() / self.getDevicePixelRatio()
         offset = max(self._PICK_OFFSET, item.pickSize / 72.0 * qtDpi / 2.0)
 
@@ -2180,22 +2184,13 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
             self._plotFrame.xAxis.applyScale((xPick0, xPick1)) - item.offset[0]
         )
         yPick0, yPick1 = yAxis.applyScale((yPick0, yPick1)) - item.offset[1]
-        # Get curve data from the line geometry
-        if item._lineObj is not None:
-            positions = item._lineObj.geometry.positions.data
-        elif item._pointsObj is not None:
-            positions = item._pointsObj.geometry.positions.data
-        else:
-            return None
-
         return pickCurveIndices(
-            positions[:, 0],
-            positions[:, 1],
+            *item.pickVertices,
             min(xPick0, xPick1),
             min(yPick0, yPick1),
             max(xPick0, xPick1),
             max(yPick0, yPick1),
-            segments=item._lineObj is not None,
+            segments=item.pickSegments,
         )
 
     def _pickImage(self, item, dataPos):
