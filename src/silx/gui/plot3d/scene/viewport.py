@@ -367,7 +367,12 @@ class Viewport(event.Notifier):
         gl.glEnable(gl.GL_LINE_SMOOTH)
 
         if self.background is None:
-            gl.glClear(gl.GL_STENCIL_BUFFER_BIT | gl.GL_DEPTH_BUFFER_BIT)
+            # Overlay (e.g. the orientation indicator): keep the depth buffer
+            # of the scene, so that a click on the scene behind it is detected.
+            gl.glClear(gl.GL_STENCIL_BUFFER_BIT)
+
+            # Draw the overlay on top of the scene, without changing the depth buffer.
+            gl.glDisable(gl.GL_DEPTH_TEST)
         else:
             gl.glClearColor(*self.background)
 

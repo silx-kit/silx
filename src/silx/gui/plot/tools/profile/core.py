@@ -28,6 +28,7 @@ __license__ = "MIT"
 __date__ = "17/04/2020"
 
 import typing
+from typing import Literal
 import numpy
 import weakref
 
@@ -90,6 +91,12 @@ class ProfileRoiMixIn:
     ITEM_KIND = None
     """Define the plot item which can be used with this profile ROI"""
 
+    LIMITS_AXES: set[Literal["x", "y"]] = {"x", "y"}
+    """Plot axes ("x", "y") whose limits the profile depends on.
+
+    The profile is recomputed when the limits of one of these axes change.
+    """
+
     sigProfilePropertyChanged = qt.Signal()
     """Emitted when a property of this profile have changed"""
 
@@ -100,9 +107,28 @@ class ProfileRoiMixIn:
         self.__profileWindow = None
         self.__profileManager = None
         self.__plotItem = None
+        self.__lastRequest = 0
+        self.__outdatedRequest = 0
         self.setName("Profile")
         self.setEditable(True)
         self.setSelectable(True)
+
+    def _newProfileRequest(self) -> int:
+        """Returns the number of a new profile request of this ROI"""
+        self.__lastRequest += 1
+        return self.__lastRequest
+
+    def _discardProfileRequests(self):
+        """Mark the results of all the requests done so far as outdated"""
+        self.__outdatedRequest = self.__lastRequest
+
+    def _acceptProfileResult(self, request: int) -> bool:
+        """Returns False if the result of this request is outdated, else marks
+        it and the older ones as outdated and returns True"""
+        if request <= self.__outdatedRequest:
+            return False
+        self.__outdatedRequest = request
+        return True
 
     def invalidateProfile(self):
         """Must be called by the implementation when the profile have to be

@@ -431,3 +431,86 @@ class TestSceneWidgetPicking(TestCaseQt, ParametricTestCase):
                 # Picking outside data
                 picking = list(self.widget.pickItems(1, 1))
                 self.assertEqual(len(picking), 0)
+
+
+_INDICATOR_POSITIONS = {
+    "axes": (-50, 50),  # Center of the indicator disc, where the axes start
+    "disc": (-85, 85),  # On the disc, away from the axes
+}
+"""Positions in the orientation indicator, relative to the top-right corner"""
+
+
+@pytest.fixture
+def filled_scene_widget(use_opengl, qWidgetFactory) -> SceneWidget:
+    """SceneWidget with a scatter that fills the widget, also under the orientation indicator"""
+    widget = qWidgetFactory(SceneWidget)
+    widget.resize(300, 300)
+
+    x, y = numpy.meshgrid(numpy.linspace(0, 1, 40), numpy.linspace(0, 1, 40))
+    scatter = widget.add3DScatter(
+        x.ravel(), y.ravel(), numpy.zeros(x.size), numpy.ones(x.size)
+    )
+    scatter.setSymbol("s")
+    scatter.setSymbolSize(12)
+    qt.QApplication.processEvents()
+
+    camera = widget.viewport.camera.extrinsic
+    camera.position = camera.position * (1, 1, 0.5)  # Zoom in
+    qt.QApplication.processEvents()
+    return widget
+
+
+@pytest.mark.parametrize("location", _INDICATOR_POSITIONS)
+def test_indicator_keeps_scene_depth(
+    filled_scene_widget: SceneWidget, location: str
+) -> None:
+    position = _indicator_position(filled_scene_widget, location)
+
+    filled_scene_widget.setOrientationIndicatorVisible(False)
+    scene_depth = _depth_at(filled_scene_widget, position)
+    assert scene_depth < 1.0  # An object is behind the indicator
+
+    filled_scene_widget.setOrientationIndicatorVisible(True)
+    assert _depth_at(filled_scene_widget, position) == scene_depth
+
+
+@pytest.mark.parametrize("location", _INDICATOR_POSITIONS)
+def test_click_under_indicator_is_detected(
+    filled_scene_widget: SceneWidget, qapp_utils: TestCaseQt, location: str
+) -> None:
+    position = _indicator_position(filled_scene_widget, location)
+    clicked: list[tuple[float, float]] = []
+    filled_scene_widget.sigSceneClicked.connect(lambda x, y: clicked.append((x, y)))
+
+    qapp_utils.mouseClick(filled_scene_widget, qt.Qt.LeftButton, pos=position)
+
+    assert clicked
+
+
+def test_indicator_axes_are_drawn_on_top_of_scene(
+    filled_scene_widget: SceneWidget,
+) -> None:
+    image = convertQImageToArray(filled_scene_widget.grab().toImage())
+    indicator = image[:100, -100:, :3]
+
+    assert _contains_color(indicator, (255, 0, 0))  # X axis
+    assert _contains_color(indicator, (0, 255, 0))  # Y axis
+
+
+def _indicator_position(widget: SceneWidget, location: str) -> tuple[int, int]:
+    """Widget position of a location in the orientation indicator"""
+    dx, y = _INDICATOR_POSITIONS[location]
+    return widget.width() + dx, y
+
+
+def _depth_at(widget: SceneWidget, position: tuple[int, int]) -> float:
+    """Rendered depth at a widget position: 1 when no object is there"""
+    widget.grab()  # Render the scene
+    widget.makeCurrent()
+    return widget.viewport._pickNdcZGL(*position)
+
+
+def _contains_color(image: numpy.ndarray, color: tuple[int, int, int]) -> bool:
+    """True if one pixel of an RGB image is close to the color"""
+    difference = numpy.abs(image.astype(int) - color).max(axis=-1)
+    return bool((difference < 60).any())
