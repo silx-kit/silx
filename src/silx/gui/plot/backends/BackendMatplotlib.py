@@ -1700,26 +1700,59 @@ class BackendMatplotlibQt(BackendMatplotlib, FigureCanvasQTAgg):
         """
         triangulation = item._triangulation
         triangles = triangulation.get_masked_triangles()
-        # Test in display coordinates, where triangle edges are straight lines
-        # (they are not in data coordinates with log or asinh axes)
-        with numpy.errstate(invalid="ignore", divide="ignore"):
-            corners = item.get_transform().transform(
-                numpy.column_stack((triangulation.x, triangulation.y))
-            )
-        xCorners = corners[:, 0][triangles]
-        yCorners = corners[:, 1][triangles]
+        transform = item.get_transform()
         x, y = mouseEvent.x, mouseEvent.y
 
+        if transform.is_separable:
+            # Only keep the triangles whose bounding box contains the mouse
+            with numpy.errstate(invalid="ignore", divide="ignore"):
+                xData, yData = transform.inverted().transform((x, y))
+            # Flag on which sides of the mouse each point is with one bit per
+            # side, the bounding box contains the mouse if corners cover all sides
+            pointSides = numpy.zeros(len(triangulation.x), dtype=numpy.uint8)
+            for bit, isOnSide in enumerate(
+                (
+                    triangulation.x <= xData,
+                    triangulation.x >= xData,
+                    triangulation.y <= yData,
+                    triangulation.y >= yData,
+                )
+            ):
+                pointSides |= isOnSide.view(numpy.uint8) << bit
+            cornerSides = pointSides[triangles]
+            # Faster than numpy.bitwise_or.reduce(cornerSides, axis=1)
+            triangleSides = cornerSides[:, 0] | cornerSides[:, 1] | cornerSides[:, 2]
+            candidates = numpy.flatnonzero(triangleSides == 0b1111)
+            if len(candidates) == 0:
+                return None
+        else:
+            candidates = numpy.arange(len(triangles))
+
+        # Test in display coordinates, where triangle edges are straight lines
+        # (they are not in data coordinates with log or asinh axes)
+        candidateTriangles = triangles[candidates]
+        with numpy.errstate(invalid="ignore", divide="ignore"):
+            corners = transform.transform(
+                numpy.column_stack(
+                    (
+                        triangulation.x[candidateTriangles].ravel(),
+                        triangulation.y[candidateTriangles].ravel(),
+                    )
+                )
+            )
+        xCorners = corners[:, 0].reshape(-1, 3)
+        yCorners = corners[:, 1].reshape(-1, 3)
+
         # Inside a triangle, the point is on the same side of its 3 edges
-        noneNegative = numpy.ones(len(triangles), dtype=bool)
-        nonePositive = numpy.ones(len(triangles), dtype=bool)
+        noneNegative = numpy.ones(len(candidates), dtype=bool)
+        nonePositive = numpy.ones(len(candidates), dtype=bool)
         for first, second in ((0, 1), (1, 2), (2, 0)):
             side = (xCorners[:, second] - xCorners[:, first]) * (
                 y - yCorners[:, first]
             ) - (yCorners[:, second] - yCorners[:, first]) * (x - xCorners[:, first])
             noneNegative &= side >= 0
             nonePositive &= side <= 0
-        pickedTriangles = numpy.flatnonzero(noneNegative | nonePositive)
+        pickedTriangles = candidates[noneNegative | nonePositive]
         if len(pickedTriangles) == 0:
             return None
 
