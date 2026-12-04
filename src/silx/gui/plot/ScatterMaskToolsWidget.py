@@ -252,10 +252,11 @@ class ScatterMaskToolsWidget(BaseMaskToolsWidget):
         """Update mask image in plot"""
         mask = self.getSelectionMask(copy=False)
         if mask is not None:
+            masked = mask != 0
             self.plot.addScatter(
-                self._data_scatter.getXData(),
-                self._data_scatter.getYData(),
-                mask,
+                self._data_scatter.getXData(copy=False)[masked],
+                self._data_scatter.getYData(copy=False)[masked],
+                mask[masked],
                 legend=self._maskName,
                 colormap=self._colormap,
                 z=self._z,
