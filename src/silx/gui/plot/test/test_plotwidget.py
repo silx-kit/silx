@@ -3019,6 +3019,27 @@ def testPygfxErrorBarTicks(qWidgetFactory):
 
 
 @pytest.mark.usefixtures("use_pygfx")
+def testPygfxOnePointAsymmetricErrorBar(qWidgetFactory):
+    """A 2x1 error of one point holds its lower and upper errors"""
+    plot = qWidgetFactory(PlotWidget, backend="pygfx")
+    plot.addCurve(
+        (0.5,),
+        (0.5,),
+        yerror=numpy.array(((0.1,), (0.3,))),
+        color="black",
+        linestyle=" ",
+    )
+    plot.setLimits(0, 1, 0, 1)
+    image, ratio = _renderPlot(plot)
+
+    half = int(7 / 72 * plot.getWidgetHandle().getDotsPerInch()) // 2 - 1
+    for y, drawn in ((0.4, True), (0.8, True), (0.2, False)):
+        px, py = _imagePixels(plot.dataToPixel(0.5, y), ratio)
+        tick = image[py, px - half : px + half + 1]
+        assert (tick.max() < 128) if drawn else (tick.min() > 250), y
+
+
+@pytest.mark.usefixtures("use_pygfx")
 @pytest.mark.parametrize("color", ["red", numpy.array(((1.0, 0.0, 0.0, 1.0),))])
 def testPygfxErrorBarColor(qWidgetFactory, color):
     """Error bars are black whatever the curve color"""
