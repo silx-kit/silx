@@ -57,6 +57,7 @@ from ... import colors
 from ... import qt
 from ...qt.inspect import isValid
 from ..._geometry import segmentTrianglesIntersection
+from ...utils.image import convertArrayToQImage
 from ...utils.matplotlib import rasterMathText
 from ._PlotFrameCore import PlotFrame2DCore
 from ._PlotImageFile import saveImageToFile
@@ -2266,6 +2267,12 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
         if isValid(self):  # Else the widget is deleted, see _closeCanvas
             super()._rc_close()
 
+    _paintEngineRequested = False
+
+    def paintEngine(self):
+        self._paintEngineRequested = True
+        return super().paintEngine()
+
     def paintEvent(self, event):
         # Flush dirty items inside the paint event, where GPU operations are
         # safe (same pattern as OpenGL's paintGL). This ensures _backendRenderer
@@ -2276,6 +2283,17 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
             with plot._paintContext():
                 pass
         super().paintEvent(event)
+
+        # Qt asks for the paint engine to paint on screen, not to render the
+        # widget into a pixmap (grab, render), which misses the canvas
+        onScreen, self._paintEngineRequested = self._paintEngineRequested, False
+        if onScreen or not self.testAttribute(qt.Qt.WA_PaintOnScreen):
+            return
+        painter = qt.QPainter()
+        if painter.begin(self):
+            image = convertArrayToQImage(self._renderOffscreen())
+            painter.drawImage(self.rect(), image)
+            painter.end()
 
     def postRedisplay(self):
         self.request_draw(self._draw)
@@ -2289,6 +2307,15 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
         self.request_draw(self._draw)
         qt.QWidget.update(self)
 
+    def _renderOffscreen(self) -> numpy.ndarray:
+        """Render the plot offscreen, as the OpenGL backend, to a RGBA image"""
+        target = gfx.Texture(
+            dim=2, size=(self.width(), self.height(), 1), format="rgba8unorm"
+        )
+        renderer = _createRenderer(target, pixelScale=self.getDevicePixelRatio())
+        self._render(renderer)
+        return renderer.snapshot()
+
     def saveGraph(self, fileName, fileFormat, dpi):
         if dpi is not None:
             _logger.warning("saveGraph ignores dpi parameter")
@@ -2296,16 +2323,8 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
         if fileFormat not in ["png", "ppm", "svg", "tif", "tiff"]:
             raise NotImplementedError("Unsupported format: %s" % fileFormat)
 
-        # Render offscreen, as the OpenGL backend
-        target = gfx.Texture(
-            dim=2, size=(self.width(), self.height(), 1), format="rgba8unorm"
-        )
-        renderer = _createRenderer(target, pixelScale=self.getDevicePixelRatio())
-        self._render(renderer)
-        snapshot = renderer.snapshot()  # (H, W, 4) RGBA uint8
-
         # Drop the alpha channel: saveImageToFile expects (H, W, 3) RGB
-        data = numpy.ascontiguousarray(snapshot[:, :, :3])
+        data = numpy.ascontiguousarray(self._renderOffscreen()[:, :, :3])
         # fileName is either a file-like object or a str
         saveImageToFile(data, fileName, fileFormat)
 
