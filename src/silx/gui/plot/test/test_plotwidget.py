@@ -2201,6 +2201,19 @@ def testPygfxPointMarkerOrder(qWidgetFactory, first, second, expected):
 
 
 @pytest.mark.usefixtures("use_pygfx")
+def testPygfxGrab(qWidgetFactory):
+    """Grabbing the widget gets the rendered plot"""
+    plot = qWidgetFactory(PlotWidget, backend="pygfx")
+    plot.addImage(_rgbImage(_RED))
+    plot.setLimits(0, 10, 0, 10)
+
+    image = convertQImageToArray(plot.grab().toImage())[..., :3]
+    ratio = image.shape[0] / plot.height()
+    x, y = plot.dataToPixel(5, 5)
+    assert tuple(image[int(y * ratio), int(x * ratio)]) == _RED
+
+
+@pytest.mark.usefixtures("use_pygfx")
 def testPygfxPanBackReusesObjects(qWidgetFactory, monkeypatch):
     """Panning back and forth draws the views again without creating objects"""
     import pygfx
