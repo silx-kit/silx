@@ -780,7 +780,7 @@ class _PygfxCurveItem:
             if error is None:
                 error = numpy.nan
             error = numpy.asarray(error, dtype=numpy.float32)
-            if error.ndim == 2 and error.shape[1] == 1:
+            if error.ndim == 2 and error.shape[1] == 1 and len(values) != 1:
                 error = numpy.ravel(error)
             minus, plus = (error[0], error[1]) if error.ndim == 2 else (error, error)
             with numpy.errstate(invalid="ignore"):
