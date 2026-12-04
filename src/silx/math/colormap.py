@@ -304,9 +304,17 @@ class _NormalizationMixIn:
         :param data: The data to process
         :returns: (vmin, vmax)
         """
-        data = data[self.is_valid(data)]
+        valid = self.is_valid(data)
+        if not numpy.all(valid):
+            data = data[valid]
         if data.size == 0:
             return None, None
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", category=RuntimeWarning)
+            # Ignore nanmin/nanmax "All-NaN slice encountered" warning
+            vmin, vmax = numpy.nanmin(data), numpy.nanmax(data)
+        if numpy.isfinite(vmin) and numpy.isfinite(vmax):
+            return vmin.item(), vmax.item()
         result = _min_max(data, min_positive=False, finite=True)
         return result.minimum, result.maximum
 
