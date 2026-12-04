@@ -28,6 +28,7 @@ __date__ = "09/09/2025"
 
 
 import numpy
+import pytest
 
 from silx.utils.testutils import ParametricTestCase
 
@@ -199,6 +200,16 @@ class TestMinMax(ParametricTestCase):
                 with self.subTest(dtype=dtype, data=data):
                     data = numpy.array(data, dtype=dtype)
                     self._test_min_max(data, min_positive=True, finite=True)
+
+
+@pytest.mark.usefixtures("use_large_memory")
+def test_min_max_more_than_2_32_elements():
+    """Test min_max with more elements than an unsigned 32-bit int can index"""
+    data = numpy.zeros(2**32 + 2, dtype=numpy.uint8)
+    data[-1] = 1
+    result = min_max(data)
+    assert result.maximum == 1
+    assert result.argmax == 2**32 + 1
 
 
 def np_mean_std(img, mask=None, dummy=None, delta_dummy=None):

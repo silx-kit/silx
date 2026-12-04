@@ -138,11 +138,11 @@ def _min_max(_number[::1] data, bint min_positive=False):
     """
     cdef:
         _number value, minimum, min_pos, maximum
-        unsigned int length
-        unsigned int index = 0
-        unsigned int min_index = 0
-        unsigned int min_pos_index = 0
-        unsigned int max_index = 0
+        Py_ssize_t length
+        Py_ssize_t index = 0
+        Py_ssize_t min_index = 0
+        Py_ssize_t min_pos_index = 0
+        Py_ssize_t max_index = 0
 
     length = len(data)
 
@@ -230,11 +230,11 @@ def _finite_min_max(_floating[::1] data, bint min_positive=False):
     """
     cdef:
         _floating value, minimum, min_pos, maximum
-        unsigned int length
-        unsigned int index = 0
-        unsigned int min_index = 0
-        unsigned int min_pos_index = 0
-        unsigned int max_index = 0
+        Py_ssize_t length
+        Py_ssize_t index = 0
+        Py_ssize_t min_index = 0
+        Py_ssize_t min_pos_index = 0
+        Py_ssize_t max_index = 0
 
     length = len(data)
 
@@ -396,7 +396,7 @@ def mean_std(data,
     """
 
     cdef:
-        unsigned int length, index
+        Py_ssize_t length, index
         bint do_mask, do_dummy = isfinite(dummy)
         double value, delta, X, XX, cnt, new_cnt
         double mean, standard_deviation
