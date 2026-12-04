@@ -526,7 +526,7 @@ class ImageData(ImageDataBase):
                 alpha = numpy.clip(alpha, 0.0, 1.0)
         self.__alpha = alpha
 
-        super().setData(data)
+        super().setData(data, copy=False)
 
 
 class ImageRgba(ImageBase):

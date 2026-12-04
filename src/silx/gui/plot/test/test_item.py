@@ -374,6 +374,17 @@ class TestImageDataAggregated(PlotWidgetTestCase):
                     self.qapp.processEvents()
 
 
+@pytest.mark.parametrize(
+    "itemClass", [items.ImageData, items.ImageDataAggregated, items.MaskImageData]
+)
+@pytest.mark.parametrize("copy", [True, False])
+def testImageDataSetDataCopy(itemClass, copy):
+    data = numpy.arange(12, dtype=numpy.float32).reshape(3, 4)
+    item = itemClass()
+    item.setData(data, copy=copy)
+    assert numpy.shares_memory(item.getData(copy=False), data) is not copy
+
+
 def testRegionOfInterestText():
     roi = RegionOfInterest()
 
