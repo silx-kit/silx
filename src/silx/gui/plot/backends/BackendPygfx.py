@@ -115,13 +115,13 @@ class _SurfaceCloser(qt.QObject):
 
 
 _TEXT_RASTERS: OrderedDict = OrderedDict()
-"""Least recently used text rasters, as cached by the OpenGL backend"""
+"""Least recently used text rasters"""
 
 
 def _rasterText(
     text: str, font: qt.QFont, dotsPerInch: float
 ) -> tuple[numpy.ndarray, float]:
-    """rasterMathText of the text, the raster of the OpenGL backend"""
+    """Cached rasterMathText of the text"""
     key = text, font.key(), dotsPerInch
     raster = _TEXT_RASTERS.pop(key, None)
     if raster is None:
@@ -132,7 +132,7 @@ def _rasterText(
     return raster
 
 
-# silx linestyle -> (offset, dash pattern) in line widths, as in BackendOpenGL:
+# silx linestyle -> (offset, dash pattern) in line widths:
 # a None pattern draws no line, () a solid line
 _DASH_PATTERNS = {
     "": (0.0, None),
@@ -146,7 +146,7 @@ _DASH_PATTERNS = {
 
 
 class _GLLineMaterial(gfx.LineMaterial):
-    """Line material drawn as GLLines2D, which ends lines and dashes square"""
+    """Line material ending lines and dashes square"""
 
 
 @register_wgpu_render_function(gfx.Line, _GLLineMaterial)
@@ -172,7 +172,7 @@ class _GLLineShader(LineShader):
 
 
 class _GLLineSegmentMaterial(gfx.LineSegmentMaterial):
-    """Line segment material drawn as GLLines2D in GL_LINES mode"""
+    """Line segment material ending segments square"""
 
 
 @register_wgpu_render_function(gfx.Line, _GLLineSegmentMaterial)
@@ -200,7 +200,7 @@ class _SRGBVertexMeshShader(MeshShader):
 
 
 class _SRGBBlender(Blender):
-    """Blender blending sRGB colors, as OpenGL does, instead of linear ones.
+    """Blender blending sRGB colors instead of linear ones.
 
     Fragments are written in sRGB to a color target that does not convert them,
     so that they are blended as stored, and the target is read back as sRGB.
@@ -252,13 +252,11 @@ class _SRGBBlender(Blender):
 
 
 def _createRenderer(target, pixelScale: float = 1) -> gfx.WgpuRenderer:
-    """Renderer drawing as the OpenGL backend"""
-    # No distance sorting: objects are drawn in scene order
-    # Device resolution without post-processing, as the OpenGL backend
+    """Renderer drawing in scene order at device resolution, without post-processing"""
     renderer = gfx.WgpuRenderer(
         target, sort_objects=False, pixel_scale=pixelScale, ppaa="none"
     )
-    renderer._blender = _SRGBBlender()  # pygfx has no public option
+    renderer._blender = _SRGBBlender()
     return renderer
 
 
@@ -275,9 +273,8 @@ def _gapDashOffsetPattern(offset: float, pattern: tuple) -> tuple[float, tuple]:
     return (offset - pattern[0]) % sum(pattern), pattern[1:] + pattern[:1]
 
 
-# WGSL ports of the alphaSymbol functions of glutils.GLPlotCurve.Points2D.
-# They set alpha from q, the pixel center offset to the symbol center with
-# y downward as gl_PointCoord, and size, both in device pixels.
+# WGSL setting the alpha of each symbol from q, the pixel center offset to
+# the symbol center with y downward, and size, both in device pixels.
 _SYMBOL_ALPHAS = {
     "d": "alpha = clamp(0.5 * size - abs(q.x) - abs(q.y), 0.0, 1.0);",
     "o": "alpha = clamp(0.5 * size - length(q), 0.0, 1.0);",
@@ -330,15 +327,15 @@ _SYMBOL_ALPHAS = {
 _SYMBOL_ALPHAS["."] = _SYMBOL_ALPHAS["o"]
 _SYMBOL_ALPHAS[","] = _SYMBOL_ALPHAS["s"]
 
-# Symbols whose size in pixels is rounded to an odd number by Points2D
+# Symbols whose size in pixels is rounded to an odd number
 _ODD_SIZE_SYMBOLS = {"+", "_", "|", "tickleft", "tickright", "tickup", "tickdown"}
 
 
 def _symbolMaterial(symbol, color, colorMode) -> gfx.PointsMarkerMaterial | None:
-    """Material drawing symbol as the OpenGL backend, None for no symbol.
+    """Material drawing symbol, None for no symbol.
 
     Its size is left to BackendPygfx._symbolSize at draw time.
-    Only fragments in the OpenGL point are drawn: those centered in
+    Only fragments of the point are drawn: those centered in
     [-size/2, size/2) along x and y upward.
     """
     alpha = _SYMBOL_ALPHAS.get(symbol)
@@ -444,7 +441,7 @@ def _setPositions(geometry: gfx.Geometry, points) -> None:
 
 
 def _pixelLine(count: int, color, dashOffset=0.0, dashPattern=()) -> gfx.Line:
-    """Line of count points set by _setPositions, drawn as GLLines2D"""
+    """Line of count points set by _setPositions"""
     return gfx.Line(
         gfx.Geometry(positions=numpy.zeros((count, 3), numpy.float32)),
         _material(
@@ -475,8 +472,8 @@ def _pixelLinesMesh(color) -> gfx.Mesh:
 
 
 def _setPixelLines(mesh: gfx.Mesh, vertices, width: float) -> None:
-    """Set the segments between pairs of screen vertices, filled as glLineWidth
-    draws them, into a mesh of _pixelLinesMesh"""
+    """Set the segments between pairs of screen vertices, as rectangles width
+    pixels wide, into a mesh of _pixelLinesMesh"""
     start, end = numpy.asarray(vertices, numpy.float64).reshape(-1, 2, 2).swapaxes(0, 1)
     direction = end - start
     length = numpy.linalg.norm(direction, axis=1, keepdims=True)
@@ -507,7 +504,7 @@ def _textGroup(
     bgcolor: RGBAColorType | None,
     padding: int,
 ) -> gfx.Group:
-    """Text at the origin drawn as the OpenGL backend Text2D draws it"""
+    """Text raster on its background color at the origin, aligned and rotated"""
     coverage, baseline = _rasterText(text, font, dotsPerInch)
     coverage = numpy.pad(coverage, padding)
     height, width = coverage.shape
@@ -539,15 +536,15 @@ def _textGroup(
 
 
 _HATCH_STEP = 20
-"""Pixels between the lines of the hatch of OpenGL FilledShape2D"""
+"""Pixels between the lines of the hatch of filled shapes"""
 
 
 def _hatchSegments(points, height: int, box) -> numpy.ndarray:
     """Return the vertices of the hatch segments inside a polygon of pixels.
 
-    As the OpenGL hatch, the segments lie on the lines where X + Y equals height
-    modulo 20, inside the polygon by the even-odd rule, clipped to the box
-    (left, top, right, bottom).
+    The segments lie on the lines where X + Y equals height modulo 20, inside
+    the polygon by the even-odd rule, clipped to the box (left, top, right,
+    bottom).
     """
     left, top, right, bottom = box
     points = numpy.asarray(points, dtype=numpy.float64)
@@ -675,16 +672,16 @@ class _PygfxCurveItem:
             rgba = colors.rgba(color)
             uniformColor = gfx.Color(rgba[0], rgba[1], rgba[2], rgba[3] * alpha)
 
-        # Sub-objects are drawn in the order they are added, as in GLPlotCurve:
+        # Sub-objects are drawn in the order they are added:
         # fill, error bars, lines (gap color, then dashes), then symbols
 
-        # Fill between curve and baseline, none for per vertex colors as in OpenGL
+        # Fill between curve and baseline, none for per vertex colors
         if fill and len(x) >= 2 and not perVertexColor:
             fillObj = self._buildFill(x, y, baseline - self.offset[1], uniformColor)
             if fillObj is not None:
                 self.group.add(fillObj)
 
-        # Error bars, then their ticks, in OpenGL's black whatever the curve color
+        # Error bars, then their ticks, in black whatever the curve color
         if xerror is not None or yerror is not None:
             errorColor = gfx.Color(0, 0, 0, 1)
             xVertices, yVertices = self._errorBarVertices(x, y, xerror, yerror)
@@ -770,7 +767,7 @@ class _PygfxCurveItem:
 
     @staticmethod
     def _errorBarVertices(x, y, xerror, yerror):
-        """X and Y error bars vertices, laid out as in GLPlotCurve's _ErrorBars.
+        """X and Y error bars vertices.
 
         Each data point has the 4 vertices: high, point, point, low, as 2
         segments and 4 ticks. A missing error gives NaN high and low vertices,
@@ -805,8 +802,8 @@ class _PygfxCurveItem:
         """Build the fill between curve and baseline, in scaled coordinates.
 
         Each finite segment covers the area between its curve and baseline edges,
-        split where they cross. As OpenGL's stencil, the fill takes the pixels
-        that an odd number of these covers hit, as when x goes back.
+        split where they cross. The fill takes the pixels that an odd number
+        of these covers hit, as when x goes back.
         """
         finite = numpy.isfinite(x) & numpy.isfinite(y) & numpy.isfinite(baseline)
         i = numpy.nonzero(finite[:-1] & finite[1:])[0]
@@ -1011,8 +1008,7 @@ class _PygfxTrianglesItem:
 class _PygfxShapeItem(dict):
     """Shape parameters, with the points in data coordinates.
 
-    Its scene objects are in pixels, as OpenGL draws shapes, and are updated
-    at each draw.
+    Its scene objects are in pixels and are updated at each draw.
     """
 
     def __init__(
@@ -1064,8 +1060,7 @@ class _PygfxShapeItem(dict):
 class _PygfxMarkerItem(dict):
     """Marker parameters, with the position in data coordinates.
 
-    Its scene objects are in pixels, as for OpenGL markers, and are updated at
-    each draw.
+    Its scene objects are in pixels and are updated at each draw.
     """
 
     def __init__(
@@ -1242,7 +1237,7 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
         self.setMouseTracking(True)
 
     def _getDefaultFont(self):
-        """Returns the default font, the one of the OpenGL backend"""
+        """Returns the default font, matplotlib's sans-serif font"""
         if self._defaultFont is None:
             fontId = qt.QFontDatabase.addApplicationFont(
                 findfont(FontProperties(family=["sans-serif"]))
@@ -1267,8 +1262,7 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
         bgcolor: RGBAColorType | None = None,
         padding: int = 0,
     ) -> gfx.Group | None:
-        """Text in device pixels drawn as the OpenGL backend Text2D draws it,
-        taken with take, or None for blank text"""
+        """Text at device pixels, taken with take, or None for blank text"""
         if not text.strip():
             return None
         padding = max(0, int(padding * self.getDevicePixelRatio()))
@@ -1328,7 +1322,6 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
             # Viewport rect is in logical pixels
             plotRect = (left / dpr, top / dpr, pw / dpr, ph / dpr)
 
-            # Same paint order as the OpenGL backend
             passes = (
                 (self._screenScene, self._screenCamera, None),
                 (self._plotBackgroundScene, self._plotCamera, plotRect),
@@ -1422,7 +1415,7 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
         vertices, gridVertices, labelDicts = self._plotFrame._buildVerticesAndLabels()
         self._plotFrame._clearDirty()
 
-        # Grid and frame lines are 1 device pixel wide, as in GLPlotFrame
+        # Grid and frame lines are 1 device pixel wide
         gridObjects = []
         if len(gridVertices) >= 2:
             gridColor = self._plotFrame.gridColor
@@ -1430,7 +1423,7 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
             _setPixelLines(grid, gridVertices, 1.0)
             gridObjects.append(grid)
 
-        # Hidden axes keep the grid, as GLPlotFrame.renderGrid
+        # Hidden axes keep the grid
         if self._plotFrame.margins == self._plotFrame._NoDisplayMargins:
             return [], gridObjects
 
@@ -1461,8 +1454,8 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
     def _syncItemScenes(self):
         """Fill the data and overlay scenes with the visible items, back to front.
 
-        As in the OpenGL backend, overlay items are drawn over the frame,
-        followed by the marker labels and the crosshair.
+        Overlay items are drawn over the frame, followed by the marker labels
+        and the crosshair.
         Both scenes are in plot area pixels: item groups hold scaled data,
         mapped through the transform of their Y axis, while markers and
         shapes are in pixels.
@@ -1525,7 +1518,7 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
         return merged
 
     def _symbolSize(self, symbol, size: float) -> float:
-        """Size in logical pixels of a symbol of size points, as Points2D.render"""
+        """Size in logical pixels of a symbol of size points"""
         if symbol == ",":
             size = 1.0
         elif symbol == ".":
@@ -1536,7 +1529,7 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
         return size / self._plotFrame.devicePixelRatio
 
     def _lineWidth(self, width: float) -> float:
-        """Width in logical pixels of a line of width points, as GLLines2D.render"""
+        """Width in logical pixels of a line of width points"""
         devicePixels = max(width / 72.0 * self._plotFrame.dotsPerInch, 1.0)
         return devicePixels / self._plotFrame.devicePixelRatio
 
@@ -1550,8 +1543,8 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
         pixelOffset = 3
 
         if xCoord is not None and yCoord is not None:
-            # Point marker without text, drawn only strictly inside the limits
-            # as in OpenGL; the plot area rect clips the text of the others
+            # Point marker without text, drawn only strictly inside the limits;
+            # the plot area rect clips the text of the others
             xmin, xmax = self._plot.getXAxis().getLimits()
             ymin, ymax = self._plot.getYAxis(axis=yAxis).getLimits()
             if text is None and (not xmin < xCoord < xmax or not ymin < yCoord < ymax):
@@ -1592,7 +1585,7 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
             if pixelPos is None:
                 return [], None
             right = self._plotFrame.size[0] - self._plotFrame.margins.right
-            # Edge to edge of the widget as in OpenGL, where the dashes start;
+            # Edge to edge of the widget, where the dashes start;
             # the plot area rect clips it
             positions = [[0, pixelPos[1]], [self._plotFrame.size[0], pixelPos[1]]]
             if text is not None:
@@ -1644,8 +1637,7 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
         return [line], label
 
     def _shapeObjects(self, item, take):
-        """Return the scene objects of a shape, in pixels as OpenGL draws it,
-        taken with take"""
+        """Return the scene objects of a shape, in pixels, taken with take"""
         frame = self._plotFrame
         for values, axis in ((item["x"], frame.xAxis), (item["y"], frame.yAxis)):
             values = values[numpy.isfinite(values)]
@@ -1722,13 +1714,13 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
             return []
 
         color, linewidth = self._crosshairCursor
-        # At the center of the pixel under the mouse, as BackendOpenGL
+        # At the center of the pixel under the mouse
         mx, my = (v + 0.5 for v in self._mousePosInPixels)
 
         left, top = self._plotFrame.plotOrigin
         pw, ph = self._plotFrame.plotSize
 
-        # linewidth is in device pixels, as BackendOpenGL glLineWidth
+        # linewidth is in device pixels
         segments = ((left, my), (left + pw, my), (mx, top), (mx, top + ph))
         crosshair = take(("crosshair", color), _pixelLinesMesh, color)
         _setPixelLines(crosshair, segments, linewidth)
@@ -1895,7 +1887,7 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
             y = yScaled
 
         if fill:
-            # As GLPlotCurve2D: 0 by default, and the bottom of a log axis for <= 0
+            # 0 by default, and the bottom of a log axis for <= 0
             dataBaseline = numpy.zeros(len(y)) + (0 if baseline is None else baseline)
             baseline = yAxis.applyScale(dataBaseline)
             if yAxis.scale == "log":
@@ -2305,7 +2297,7 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
         qt.QWidget.update(self)
 
     def _renderOffscreen(self) -> numpy.ndarray:
-        """Render the plot offscreen, as the OpenGL backend, to a RGBA image"""
+        """Render the plot offscreen to a RGBA image"""
         target = gfx.Texture(
             dim=2, size=(self.width(), self.height(), 1), format="rgba8unorm"
         )
