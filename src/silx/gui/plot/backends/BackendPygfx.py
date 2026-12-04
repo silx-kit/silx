@@ -931,8 +931,10 @@ class _PygfxImageItem:
     def _buildRGBA(self, data, origin, scale, alpha):
         self._scalarShape = None
 
-        if data.dtype in (numpy.float32, numpy.float64):
+        if numpy.issubdtype(data.dtype, numpy.floating):
             rgba = (numpy.clip(data, 0, 1) * 255).astype(numpy.uint8)
+        elif data.dtype == numpy.uint16:
+            rgba = (data >> 8).astype(numpy.uint8)
         else:
             rgba = numpy.asarray(data, dtype=numpy.uint8)
         if rgba.shape[2] == 3:

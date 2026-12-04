@@ -2256,6 +2256,26 @@ def testPygfxCurveAddedAfterImage(qWidgetFactory):
 
 
 @pytest.mark.usefixtures("use_pygfx")
+@pytest.mark.parametrize(
+    "rgba",
+    [
+        numpy.array((0.5, 0.0, 1.0, 1.0), dtype=numpy.float16),
+        numpy.array((32768, 0, 65535, 65535), dtype=numpy.uint16),
+    ],
+)
+def testPygfxRgbaImageDtype(qWidgetFactory, rgba):
+    """RGBA images of any floating or uint16 dtype span the full color range"""
+    plot = qWidgetFactory(PlotWidget, backend="pygfx")
+    plot.addImage(numpy.tile(rgba, (10, 10, 1)))
+    plot.setLimits(0, 10, 0, 10)
+
+    image, ratio = _renderPlot(plot)
+    x, y = plot.dataToPixel(5, 5)
+    red, green, blue = image[int(y * ratio), int(x * ratio)].astype(int)
+    assert abs(red - 128) <= 1 and green == 0 and blue == 255
+
+
+@pytest.mark.usefixtures("use_pygfx")
 def testPygfxPlotAreaLayers(qWidgetFactory):
     """Grid and data background are under items, markers are over them"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
