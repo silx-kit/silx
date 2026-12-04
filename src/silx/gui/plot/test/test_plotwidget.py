@@ -2422,8 +2422,7 @@ def testPygfxLogAxesCurvePick(qWidgetFactory):
     [("-", (75, 50), [[1]]), ("-", (25, 25), []), (" ", (75, 50), [])],
 )
 def testPygfxCurveSegmentPick(qWidgetFactory, linestyle, position, expected):
-    """A line is picked between its points by the index of the segment start,
-    as in the OpenGL backend"""
+    """A line is picked between its points by the index of the segment start"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     plot.addCurve((0, 50, 100), (0, 100, 0), symbol="o", linestyle=linestyle)
     plot.setLimits(0, 100, 0, 100)
@@ -2454,7 +2453,7 @@ def testPygfxOnePointCurvePick(qWidgetFactory, symbol, linestyle, expected):
     [("o", " ", 20, [[0]]), ("", "-", 20, [[0]]), ("", "-", 1, [])],
 )
 def testPygfxCurvePickSize(qWidgetFactory, symbol, linestyle, size, expected):
-    """The pick area covers the symbols and the line width, as in the OpenGL backend"""
+    """The pick area covers the symbols and the line width"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     curve = plot.addCurve(
         (25, 75), (50, 50), symbol=symbol, linestyle=linestyle, linewidth=size
@@ -2531,7 +2530,7 @@ def testPygfxPointMarkerLabelPosition(qWidgetFactory, inverted):
     ],
 )
 def testPygfxSymbolShape(qWidgetFactory, kind, symbol, reaches):
-    """Each symbol has the shape of the OpenGL backend one, no symbol draws nothing"""
+    """Each symbol draws its shape, no symbol draws nothing"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     plot.setLimits(0, 100, 0, 100)
     if kind == "curve":
@@ -2556,7 +2555,7 @@ def testPygfxSymbolShape(qWidgetFactory, kind, symbol, reaches):
 @pytest.mark.parametrize("kind", ["curve", "marker"])
 @pytest.mark.parametrize("symbol,points", [("s", 20), ("o", 20), (".", 11)])
 def testPygfxSymbolSize(qWidgetFactory, monkeypatch, kind, symbol, points):
-    """Symbol size is in points at the current DPI, as with the OpenGL backend"""
+    """Symbol size is in points at the current DPI"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     widget = plot.getWidgetHandle()
     monkeypatch.setattr(
@@ -2577,7 +2576,7 @@ def testPygfxSymbolSize(qWidgetFactory, monkeypatch, kind, symbol, points):
 
 @pytest.mark.usefixtures("use_pygfx")
 def testPygfxSymbolEdges(qWidgetFactory, monkeypatch):
-    """As OpenGL points, symbols leave out pixels centered on their right and top edges"""
+    """Symbols leave out pixels centered on their right and top edges"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     widget = plot.getWidgetHandle()
     monkeypatch.setattr(
@@ -2609,8 +2608,7 @@ def testPygfxSymbolEdges(qWidgetFactory, monkeypatch):
     ],
 )
 def testPygfxLineWidth(qWidgetFactory, monkeypatch, kind, points):
-    """Line widths are in points, and at least 1 device pixel as glLineWidth
-    draws them, as in the OpenGL backend"""
+    """Line widths are in points, and at least 1 device pixel"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     widget = plot.getWidgetHandle()
     monkeypatch.setattr(
@@ -2650,7 +2648,7 @@ def testPygfxLineWidth(qWidgetFactory, monkeypatch, kind, points):
 
 @pytest.mark.usefixtures("use_pygfx")
 def testPygfxCrosshair(qapp, qWidgetFactory):
-    """The crosshair covers the pixel under the mouse, as in the OpenGL backend"""
+    """The crosshair covers the pixel under the mouse"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     plot.setLimits(0, 1, 0, 1)
     plot.setGraphCursor(True, color="red", linewidth=1)
@@ -2670,7 +2668,7 @@ def testPygfxCrosshair(qapp, qWidgetFactory):
 @pytest.mark.usefixtures("use_pygfx")
 @pytest.mark.parametrize("grid", [False, True])
 def testPygfxFrameLineWidth(qWidgetFactory, grid):
-    """Frame and grid lines are 1 device pixel wide, as in the OpenGL backend"""
+    """Frame and grid lines are 1 device pixel wide"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     plot.setLimits(0, 99, 0, 99)
     plot.setGraphGrid(grid)
@@ -2685,7 +2683,7 @@ def testPygfxFrameLineWidth(qWidgetFactory, grid):
 
 @pytest.mark.usefixtures("use_pygfx")
 def testPygfxGridWithoutAxes(qWidgetFactory):
-    """The grid is drawn with the axes hidden, as in the OpenGL backend"""
+    """The grid is drawn with the axes hidden"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     plot.setLimits(0, 99, 0, 99)
     plot.setGraphGrid(True)
@@ -2721,7 +2719,7 @@ def testPygfxSaveGraphHidden(qapp, tmp_path):
 
 @pytest.mark.usefixtures("use_pygfx")
 def testPygfxTimeSeriesTickDensity(qWidgetFactory, monkeypatch):
-    """Time series have 1 tick per inch, as in the OpenGL backend"""
+    """Time series have 1 tick per inch"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     widget = plot.getWidgetHandle()
     monkeypatch.setattr(
@@ -2741,10 +2739,7 @@ def testPygfxTimeSeriesTickDensity(qWidgetFactory, monkeypatch):
 
 
 def _renderLineRow(qWidgetFactory, kind, linestyle):
-    """Draw a 4 points wide horizontal line across the plot area.
-
-    Return its middle row and its width, both in device pixels.
-    """
+    """Middle row and width in device pixels of a 4 points wide horizontal line"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     plot.setLimits(0, 1, 0, 1)
     if kind == "curve":
@@ -2773,7 +2768,7 @@ def _renderLineRow(qWidgetFactory, kind, linestyle):
 @pytest.mark.usefixtures("use_pygfx")
 @pytest.mark.parametrize("kind", ["curve", "gapcolor", "shape"])
 def testPygfxLineEnds(qWidgetFactory, kind):
-    """Lines end at their points without cap, as in the OpenGL backend"""
+    """Lines end at their points without cap"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     if kind == "shape":
         plot.addShape(
@@ -2796,7 +2791,7 @@ def testPygfxLineEnds(qWidgetFactory, kind):
 
 @pytest.mark.usefixtures("use_pygfx")
 def testPygfxErrorBarEnds(qWidgetFactory, monkeypatch):
-    """Error bars end at their points without cap, as in the OpenGL backend"""
+    """Error bars end at their points without cap"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     widget = plot.getWidgetHandle()
     monkeypatch.setattr(
@@ -2816,7 +2811,7 @@ def testPygfxErrorBarEnds(qWidgetFactory, monkeypatch):
 @pytest.mark.usefixtures("use_pygfx")
 @pytest.mark.parametrize("kind", ["curve", "shape", "marker"])
 def testPygfxDashEnds(qWidgetFactory, kind):
-    """Dashes end square at their length, as in the OpenGL backend"""
+    """Dashes end square at their length"""
     row = _renderLineRow(qWidgetFactory, kind, (0, (2, 2)))[0]
     runs = numpy.diff(numpy.flatnonzero(numpy.diff(row < 128)))
     # Dashes as long as the gaps
@@ -2826,7 +2821,7 @@ def testPygfxDashEnds(qWidgetFactory, kind):
 @pytest.mark.usefixtures("use_pygfx")
 @pytest.mark.parametrize("kind", ["curve", "shape", "marker"])
 def testPygfxDashLength(qWidgetFactory, kind):
-    """Dash lengths scale with the line width, as in the OpenGL backend"""
+    """Dash lengths scale with the line width"""
     row, width = _renderLineRow(qWidgetFactory, kind, (0, (2, 2)))
     runs = numpy.diff(numpy.flatnonzero(numpy.diff(row < 128)))
     # Dashes and gaps twice the line width
@@ -2836,7 +2831,7 @@ def testPygfxDashLength(qWidgetFactory, kind):
 @pytest.mark.usefixtures("use_pygfx")
 @pytest.mark.parametrize("kind", ["curve", "shape", "marker"])
 def testPygfxDashOffset(qWidgetFactory, kind):
-    """The dash offset moves the pattern back along the line, as in OpenGL"""
+    """The dash offset moves the pattern back along the line"""
     row, width = _renderLineRow(qWidgetFactory, kind, (0, (2, 2)))
     offsetRow = _renderLineRow(qWidgetFactory, kind, (1, (2, 2)))[0]
     # An offset of 1 line width moves the dashes 1 line width to the left
@@ -2848,7 +2843,7 @@ def testPygfxDashOffset(qWidgetFactory, kind):
 @pytest.mark.usefixtures("use_pygfx")
 @pytest.mark.parametrize("kind", ["curve", "shape", "marker"])
 def testPygfxNoLineStyle(qWidgetFactory, kind):
-    """An empty linestyle draws no line, as in the OpenGL backend"""
+    """An empty linestyle draws no line"""
     row = _renderLineRow(qWidgetFactory, kind, "")[0]
     assert row.min() >= 128
 
@@ -2856,7 +2851,7 @@ def testPygfxNoLineStyle(qWidgetFactory, kind):
 @pytest.mark.usefixtures("use_pygfx")
 @pytest.mark.parametrize("kind", ["curve", "shape"])
 def testPygfxGapColorBetweenDashes(qWidgetFactory, kind):
-    """The gap color is drawn only between the dashes, as in the OpenGL backend"""
+    """The gap color is drawn only between the dashes"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     plot.setLimits(0, 1, 0, 1)
     style = dict(color=(0, 0, 1, 0.5), linestyle=(1, (2, 1, 3, 2)), linewidth=4)
@@ -2882,7 +2877,7 @@ def testPygfxGapColorBetweenDashes(qWidgetFactory, kind):
 @pytest.mark.usefixtures("use_pygfx")
 @pytest.mark.parametrize("vertical", [False, True])
 def testPygfxMarkerDashPhase(qWidgetFactory, vertical):
-    """Marker dashes start at the widget edge, as in the OpenGL backend"""
+    """Marker dashes start at the widget edge"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     plot.setLimits(0, 1, 0, 1)
     marker = plot.addXMarker(0.5) if vertical else plot.addYMarker(0.5)
@@ -2925,7 +2920,7 @@ def testPygfxShapeAxisLine(qWidgetFactory, shape, x, y):
 
 @pytest.mark.usefixtures("use_pygfx")
 def testPygfxAlphaBlending(qWidgetFactory):
-    """Colors are blended in sRGB as in the OpenGL backend, not in linear light"""
+    """Colors are blended in sRGB, not in linear light"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     green = numpy.zeros((10, 10, 4), dtype=numpy.uint8)
     green[..., 1], green[..., 3] = 255, 128
@@ -2941,7 +2936,7 @@ def testPygfxAlphaBlending(qWidgetFactory):
 
 @pytest.mark.usefixtures("use_pygfx")
 def testPygfxTrianglesVertexColors(qWidgetFactory):
-    """Vertex colors are sRGB, interpolated as in the OpenGL backend"""
+    """Vertex colors are sRGB and interpolated between sRGB values"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     plot.addScatter(
         (0, 1, 0, 1),
@@ -2977,7 +2972,7 @@ def testPygfxShapeSubShapes(qWidgetFactory):
 
 @pytest.mark.usefixtures("use_pygfx")
 def testPygfxShapeFillHatch(qWidgetFactory):
-    """Shapes are filled with the hatch of OpenGL, a line every 20 pixels"""
+    """Shapes are filled with a hatch, a line every 20 pixels"""
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     plot.setLimits(0, 1, 0, 1)
     plot.addShape((0.2, 0.8), (0.2, 0.8), shape="rectangle", color="black", fill=True)
