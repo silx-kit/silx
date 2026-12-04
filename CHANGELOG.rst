@@ -47,6 +47,7 @@ Release Notes
 * `silx.gui.plot.items.ImageData`, `silx.gui.plot.items.ImageDataAggregated`: Fixed `setData` copying the data twice with `copy=True` and once with `copy=False` (`PR #4902 <https://github.com/silx-kit/silx/pull/4902>`_)
 * `silx.gui.plot.PlotWidget`: Fixed picking of the filled area of curves (`Issue #3406 <https://github.com/silx-kit/silx/issues/3406>`_)
 * `silx.gui.plot.items.Scatter`, `silx.gui.plot.items.Curve`: Fixed exceptions with error arrays for scatters with non-finite points, and for Nx1 errors when resetting the zoom with a fixed axis (`PR #4911 <https://github.com/silx-kit/silx/pull/4911>`_)
+* `silx.math.colormap`: Improved the speed of the "minmax" autoscale for large data (`PR #4903 <https://github.com/silx-kit/silx/pull/4903>`_)
 
 3.1.2: 2026/09/03
 -----------------
