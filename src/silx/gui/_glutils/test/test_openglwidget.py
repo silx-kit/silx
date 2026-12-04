@@ -24,6 +24,9 @@
 
 """Tests for OpenGLWidget"""
 
+import gc
+import weakref
+
 import pytest
 
 from silx.gui import qt
@@ -68,3 +71,43 @@ def test_mouse_position(qWidgetFactory):
     qt.QApplication.sendEvent(window, event)
 
     assert widget.positions == [(10.5, 20.25)]
+
+
+class _CollectingWidget(OpenGLWidget):
+    """OpenGLWidget running a garbage collection while painting"""
+
+    def __init__(self):
+        super().__init__()
+        self.resize(100, 100)
+        self.contexts = []
+
+    def paintGL(self):
+        gc.collect()
+        self.contexts.append((qt.QOpenGLContext.currentContext(), self.context()))
+        self.makeCurrent()  # Qt crashes after paintGL without a current context
+
+
+@pytest.mark.usefixtures("use_opengl")
+def test_garbage_collection_in_paint(qapp_utils, qWidgetFactory):
+    """A collection deleting an OpenGL widget keeps the current context"""
+    gc.disable()  # Only the collection in paintGL deletes the widget
+    try:
+        deleted = OpenGLWidget()
+        deleted.resize(100, 100)
+        deleted.show()
+        qapp_utils.qWaitForWindowExposed(deleted)
+        qapp_utils.qWait(50)
+        deleted.close()
+        deleted.cycle = deleted
+        deletedRef = weakref.ref(deleted)
+        del deleted
+
+        widget = qWidgetFactory(_CollectingWidget)
+        qapp_utils.qWait(50)
+    finally:
+        gc.enable()
+
+    assert deletedRef() is None
+    assert widget.contexts
+    for current, own in widget.contexts:
+        assert current is own

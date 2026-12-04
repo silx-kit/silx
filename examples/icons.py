@@ -30,6 +30,7 @@ import functools
 import os.path
 
 from silx.gui import qt
+from silx.gui.widgets.ColorSchemeMenu import ColorSchemeMenu
 import silx.gui.icons
 import silx.resources
 
@@ -86,6 +87,16 @@ class IconPreview(qt.QMainWindow):
         layout.addWidget(self.iconPanel)
         layout.addStretch()
         self.setCentralWidget(widget)
+
+        optionMenu = self.menuBar().addMenu("&Options")
+
+        enableAction = qt.QAction("Icons enabled", self)
+        enableAction.setCheckable(True)
+        enableAction.setChecked(True)
+        enableAction.toggled.connect(self.iconPanel.setEnabled)
+        optionMenu.addAction(enableAction)
+
+        optionMenu.addMenu(ColorSchemeMenu(self))
 
     def createSizePanel(self, parent):
         group = qt.QButtonGroup()

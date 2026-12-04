@@ -55,6 +55,7 @@ class _RunnableComputeProfile(qt.QRunnable):
 
     :param item: Item in which the profile is computed
     :param roi: ROI defining the profile shape and other characteristics
+    :param request: Number of the request, increasing with each request of the ROI
     """
 
     class Signal(qt.QObject):
@@ -62,12 +63,13 @@ class _RunnableComputeProfile(qt.QRunnable):
 
         runnerFinished = qt.Signal(object)
 
-    def __init__(self, item: items.Item, roi: ProfileRoiMixIn):
+    def __init__(self, item: items.Item, roi: ProfileRoiMixIn, request: int):
         super().__init__()
         self.setAutoDelete(False)
         self._signal = self.Signal()
         self._item = item
         self._roi = roi
+        self._request = request
         self._profileData = None
 
     @property
@@ -81,6 +83,10 @@ class _RunnableComputeProfile(qt.QRunnable):
     def getProfileData(self):
         """Returns result data or None if failure or not finished"""
         return self._profileData
+
+    def getRequest(self) -> int:
+        """Returns the number of the request computed by this runner"""
+        return self._request
 
     def run(self) -> None:
         """Process the profile computation."""
@@ -97,6 +103,10 @@ class ProfileWindow(qt.QMainWindow):
 
     The content can be described using :meth:`setRoiProfile` if the source of
     the profile is a profile ROI, and :meth:`setProfile` for the data content.
+
+    :param parent: The parent widget, usually the profiled plot
+    :param backend: The backend of the profile plots, by default the one of
+        parent if it is a :class:`PlotWidget`
     """
 
     sigClose = qt.Signal()
@@ -105,6 +115,9 @@ class ProfileWindow(qt.QMainWindow):
 
     def __init__(self, parent=None, backend=None):
         qt.QMainWindow.__init__(self, parent=parent, flags=qt.Qt.Dialog)
+
+        if backend is None and isinstance(parent, PlotWidget):
+            backend = type(parent.getBackend())
 
         self.setWindowTitle("Profile window")
         self._plot1D = None
@@ -493,9 +506,6 @@ class ProfileManager(qt.QObject):
         self._pendingRunners = []
         """List of ROIs which have to be updated"""
 
-        self.__lastRunners = {}
-        """Store the last requested runner of each ROI"""
-
         self.__reentrantResults = {}
         """Store reentrant result to avoid to skip some of them
         cause the implementation uses a QEventLoop."""
@@ -528,8 +538,8 @@ class ProfileManager(qt.QObject):
         new created ones"""
 
         # Listen to plot limits changed
-        plot.getXAxis().sigLimitsChanged.connect(self.requestUpdateAllProfile)
-        plot.getYAxis().sigLimitsChanged.connect(self.requestUpdateAllProfile)
+        plot.getXAxis().sigLimitsChanged.connect(self.__xLimitsChanged)
+        plot.getYAxis().sigLimitsChanged.connect(self.__yLimitsChanged)
 
         roiManager.sigInteractiveModeFinished.connect(self.__interactionFinished)
         roiManager.sigInteractiveRoiCreated.connect(self.__roiCreated)
@@ -772,6 +782,7 @@ class ProfileManager(qt.QObject):
 
     def __removeProfile(self, profileRoi):
         """Remove a ROI from the manager."""
+        profileRoi._discardProfileRequests()
         window = self._disconnectProfileWindow(profileRoi)
         if window is not None:
             geometry = window.geometry()
@@ -812,6 +823,17 @@ class ProfileManager(qt.QObject):
         for roi in self._rois:
             self.requestUpdateProfile(roi)
 
+    def __xLimitsChanged(self):
+        self.__limitsChanged("x")
+
+    def __yLimitsChanged(self):
+        self.__limitsChanged("y")
+
+    def __limitsChanged(self, axis: str):
+        for roi in self._rois:
+            if axis in roi.LIMITS_AXES:
+                self.requestUpdateProfile(roi)
+
     def requestUpdateProfile(self, profileRoi):
         """Request to update a specific profile ROI.
 
@@ -833,17 +855,18 @@ class ProfileManager(qt.QObject):
         if item is None or not isinstance(item, profileRoi.ITEM_KIND):
             # This item is not compatible with this profile
             profileRoi._setPlotItem(None)
-            self.__lastRunners.pop(profileRoi, None)
+            profileRoi._discardProfileRequests()
             profileWindow = profileRoi.getProfileWindow()
             if profileWindow is not None:
                 profileWindow.setProfile(None)
             return
 
         profileRoi._setPlotItem(item)
-        runner = _RunnableComputeProfile(item, profileRoi)
+        runner = _RunnableComputeProfile(
+            item, profileRoi, profileRoi._newProfileRequest()
+        )
         runner.runnerFinished.connect(self.__runnerFinished)
         self._pendingRunners.append(runner)
-        self.__lastRunners[profileRoi] = runner
         threadPool.start(runner)
 
     def __runnerFinished(self, runner: _RunnableComputeProfile):
@@ -852,10 +875,9 @@ class ProfileManager(qt.QObject):
             self._pendingRunners.remove(runner)
 
         roi = runner.getRoi()
-        if self.__lastRunners.get(roi) is not runner:
-            # Another computation was requested for this ROI
+        if not roi._acceptProfileResult(runner.getRequest()):
+            # A more recent result of this ROI was displayed or discarded
             return
-        del self.__lastRunners[roi]
 
         profileData = runner.getProfileData()
         if profileData is None:
@@ -890,8 +912,9 @@ class ProfileManager(qt.QObject):
         """
         self._plotRef = None
         self._roiManagerRef = None
+        for runner in self._pendingRunners:
+            runner.getRoi()._discardProfileRequests()
         self._pendingRunners = []
-        self.__lastRunners = {}
 
     def setPlotItem(self, item):
         """Set the plot item focused by the profile manager.

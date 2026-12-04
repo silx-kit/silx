@@ -33,10 +33,12 @@ __date__ = "22/11/2019"
 
 
 import functools
+import gc
 import logging
 import sys
 
 from .. import qt
+from ..qt.inspect import isValid
 from ..utils.glutils import isOpenGLAvailable
 from .._glutils import gl
 
@@ -46,6 +48,34 @@ _logger = logging.getLogger(__name__)
 @functools.cache
 def _logErrorOnce(message: str) -> None:
     _logger.error(message)
+
+
+_contextBeforeCollection = None
+
+
+def _keepContextAcrossCollection(phase: str, info: dict) -> None:
+    """Make current again the context that was current before a garbage collection.
+
+    Deleting an initialized QOpenGLWidget leaves no context current, so a
+    collection deleting one while another widget paints makes Qt crash.
+    """
+    global _contextBeforeCollection
+    if phase == "start":
+        _contextBeforeCollection = qt.QOpenGLContext.currentContext()
+        return
+    context, _contextBeforeCollection = _contextBeforeCollection, None
+    if (
+        context is None
+        or not isValid(context)
+        or qt.QOpenGLContext.currentContext() is context
+    ):
+        return
+    surface = context.surface()
+    if surface is not None:
+        context.makeCurrent(surface)
+
+
+gc.callbacks.append(_keepContextAcrossCollection)
 
 
 if not hasattr(qt, "QOpenGLWidget") and not hasattr(qt, "QGLWidget"):
