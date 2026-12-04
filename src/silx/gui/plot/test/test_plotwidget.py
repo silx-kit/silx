@@ -2460,6 +2460,21 @@ def testPygfxCurveSegmentPick(qWidgetFactory, linestyle, position, expected):
 
 @pytest.mark.usefixtures("use_pygfx")
 @pytest.mark.parametrize(
+    "symbol,linestyle,expected", [("", "-", [[0]]), ("o", " ", [[0]]), ("", " ", [])]
+)
+def testPygfxOnePointCurvePick(qWidgetFactory, symbol, linestyle, expected):
+    """A one-point curve is picked at its point if it has a symbol or a line style"""
+    plot = qWidgetFactory(PlotWidget, backend="pygfx")
+    plot.addCurve((50,), (50,), symbol=symbol, linestyle=linestyle)
+    plot.setLimits(0, 100, 0, 100)
+    _renderPlot(plot)
+
+    px, py = plot.dataToPixel(50, 50)
+    assert [list(r.getIndices()) for r in plot.pickItems(px, py)] == expected
+
+
+@pytest.mark.usefixtures("use_pygfx")
+@pytest.mark.parametrize(
     "symbol,linestyle,size,expected",
     [("o", " ", 20, [[0]]), ("", "-", 20, [[0]]), ("", "-", 1, [])],
 )
