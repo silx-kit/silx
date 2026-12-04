@@ -7,7 +7,7 @@ from silx.gui import qt
 class ColorSchemeMenu(qt.QMenu):
     """Menu allowing to change the application color scheme
 
-    It requires Qt >= 6.8.
+    It requires Qt >= 6.8. With older versions, the menu is disabled.
     """
 
     def __init__(self, parent: qt.QWidget | None = None) -> None:
