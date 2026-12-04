@@ -74,7 +74,7 @@ class _OverviewViewport(scene.Viewport):
         self.scene.children.append(noDepthGroup)
 
         axes = primitives.Axes()
-        self.scene.children.append(axes)
+        noDepthGroup.children.append(axes)
 
         if camera is not None:
             camera.addListener(self._cameraChanged)

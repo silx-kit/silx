@@ -867,8 +867,25 @@ class Axes(Lines):
     )
 
     def __init__(self):
-        super().__init__(self._vertices, colors=self._colors, width=3.0)
+        super().__init__(
+            self._vertices,
+            colors=self._colors,
+            indices=numpy.arange(len(self._vertices), dtype=numpy.uint8),
+            width=3.0,
+        )
         self._size = 1.0, 1.0, 1.0
+
+    def prepareGL2(self, ctx):
+        # Order axes from back to front so they also render without depth test
+        axisEndsInCameraCoords = ctx.objectToCamera.transformPoints(
+            self._vertices[1::2]
+        )
+        axesOrder = numpy.argsort(axisEndsInCameraCoords[:, 2], kind="stable")
+        vertexIndices = numpy.repeat(2 * axesOrder, 2).astype(numpy.uint8)
+        vertexIndices[1::2] += 1
+        if not numpy.array_equal(vertexIndices, self.getIndices(copy=False)):
+            self.setIndices(vertexIndices, copy=False)
+        super().prepareGL2(ctx)
 
     @property
     def size(self):
