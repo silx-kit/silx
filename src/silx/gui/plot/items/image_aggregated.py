@@ -179,7 +179,7 @@ class ImageDataAggregated(ImageDataBase):
     @docstring(ImageDataBase)
     def setData(self, data, copy=True):
         self.__cacheLODData = {}  # Reset cache
-        super().setData(data)
+        super().setData(data, copy=copy)
 
     @docstring(ImageDataBase)
     def _setPlot(self, plot):
