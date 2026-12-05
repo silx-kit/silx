@@ -320,7 +320,7 @@ class Curve(
     def _pickFill(self, x: float, y: float) -> PickingResult | None:
         """Pick the filled area at a pixel position.
 
-        :return: The indices of the curve points nearest to x, or None if not picked
+        :return: The first point index of each picked segment, or None if not picked
         """
         plot = self.getPlot()
         if not self.isVisible() or self._backendRenderer is None or plot is None:
@@ -353,7 +353,7 @@ class Curve(
         segments = numpy.flatnonzero(isPicked)
         if segments.size == 0:
             return None
-        return PickingResult(self, numpy.unique(segments + (ratio[segments] > 0.5)))
+        return PickingResult(self, segments)
 
     def setData(
         self,
