@@ -332,7 +332,7 @@ class Curve(
         baseline = self.getBaseline(copy=False)
         if baseline is None:
             baseline = 0.0
-        baseline = axis_scale.clipToSafeRange(self._getYAxisInstance(plot), baseline)
+        baseline = axis_scale.clipToSafeRange(yScale, baseline)
         xPick, yPick = plot.pixelToData(x, y, axis=self.getYAxis())
 
         # Work in the scaled data space where the fill segments are straight lines
