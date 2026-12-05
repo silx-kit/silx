@@ -60,7 +60,7 @@ def testSaturateThreadPool(button, qapp_utils):
     assert result == ["a"] * numberOfCalls
 
 
-def testSuccess(listener, button, qapp):
+def testSuccess(listener, button, qapp_utils):
 
     def compute():
         return "result"
@@ -72,14 +72,12 @@ def testSuccess(listener, button, qapp):
     button.failed.connect(listener.partial(test="Unexpected exception"))
     button.finished.connect(listener.partial(test="f"))
     button.executeCallable()
-    qapp.processEvents()
-    time.sleep(0.1)
-    qapp.processEvents()
+    qapp_utils.waitAsLongAs(lambda: listener.callCount() < 4)
     result = listener.karguments(argumentName="test")
     assert result == ["be", "s", "result", "f"]
 
 
-def testFail(button, listener, qapp):
+def testFail(button, listener, qapp_utils):
     def computeFail(self):
         raise Exception("exception")
 
@@ -91,9 +89,7 @@ def testFail(button, listener, qapp):
     button.finished.connect(listener.partial(test="f"))
     with LoggingValidator("silx.gui.widgets.ThreadPoolPushButton", error=1):
         button.executeCallable()
-        qapp.processEvents()
-        time.sleep(0.1)
-        qapp.processEvents()
+        qapp_utils.waitAsLongAs(lambda: listener.callCount() < 4)
     result = listener.karguments(argumentName="test")
     assert result == ["be", "s", "exception", "f"]
 
