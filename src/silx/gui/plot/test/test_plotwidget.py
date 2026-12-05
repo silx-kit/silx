@@ -662,10 +662,10 @@ class TestPlotCurve(PlotWidgetTestCase):
             self.plot.getYAxis().setScale(scale)
             self.qapp.processEvents()
 
-            # Inside the fill, far below the line: the point at the clicked X is picked
+            # Inside the fill: the first point of the segment is picked
             result = curve.pick(*self.plot.dataToPixel(7.8, 0.5))
             self.assertIsNotNone(result, scale)
-            self.assertEqual(result.getIndices().tolist(), [8], scale)
+            self.assertEqual(result.getIndices().tolist(), [7], scale)
 
             # Above the fill: nothing is picked
             self.assertIsNone(curve.pick(*self.plot.dataToPixel(7.8, 11.9)), scale)
