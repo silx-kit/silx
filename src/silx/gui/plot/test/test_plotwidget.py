@@ -650,6 +650,31 @@ class TestPlotCurve(PlotWidgetTestCase):
         curve.setLineGapColor("red")
         assert curve.getLineGapColor() == (1.0, 0.0, 0.0, 1.0)
 
+    def testPickFilledCurveArea(self):
+        """Test picking in the filled area of a curve, with linear and log Y axis"""
+        # A horizontal curve at y=10 from x=0 to x=10, filled down to the baseline
+        x = numpy.arange(11.0)
+        y = numpy.full(11, 10.0)
+        curve = self.plot.addCurve(x, y, legend="curve", fill=True)
+        self.plot.setLimits(0, 10, 0.1, 12)
+
+        for scale in ("linear", "log"):
+            self.plot.getYAxis().setScale(scale)
+            self.qapp.processEvents()
+
+            # Inside the fill: the first point of the segment is picked
+            result = curve.pick(*self.plot.dataToPixel(7.8, 0.5))
+            self.assertIsNotNone(result, scale)
+            self.assertEqual(result.getIndices().tolist(), [7], scale)
+
+            # On a point: only that point is picked
+            for xData in (4, 10):
+                result = curve.pick(*self.plot.dataToPixel(xData, 0.5))
+                self.assertEqual(result.getIndices().tolist(), [xData], scale)
+
+            # Above the fill: nothing is picked
+            self.assertIsNone(curve.pick(*self.plot.dataToPixel(7.8, 11.9)), scale)
+
 
 class TestPlotHistogram(PlotWidgetTestCase):
     """Basic tests for add Histogram"""

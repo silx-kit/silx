@@ -33,6 +33,7 @@ import logging
 import numpy
 
 from ....utils.deprecation import deprecated_warning
+from ....utils.proxy import docstring
 from ... import colors
 from .core import (
     PointsBase,
@@ -48,6 +49,8 @@ from .core import (
     HighlightedMixIn,
     _Style,
 )
+from ._pick import PickingResult
+from .._utils import axis_scale
 from silx._utils import NP_OPTIONAL_COPY
 
 _logger = logging.getLogger(__name__)
@@ -307,6 +310,50 @@ class Curve(
                 symbolsize=self.getSymbolSize(),
                 gapcolor=self.getLineGapColor(),
             )
+
+    @docstring(PointsBase)
+    def pick(self, x: float, y: float) -> PickingResult | None:
+        if self.isFill():
+            return self._pickFill(x, y)
+        return super().pick(x, y)
+
+    def _pickFill(self, x: float, y: float) -> PickingResult | None:
+        """Pick the filled area at a pixel position.
+
+        :return: The first point index of each picked segment, or None if not picked
+        """
+        plot = self.getPlot()
+        if not self.isVisible() or self._backendRenderer is None or plot is None:
+            return None
+
+        yAxis = self.getYAxis()
+        baseline = self.getBaseline(copy=False)
+        if baseline is None:
+            baseline = 0.0
+        baseline = axis_scale.clipToSafeRange(plot.getYAxis(yAxis).getScale(), baseline)
+
+        # Work in pixels where the fill segments are straight lines
+        xData = self.getXData(copy=False)
+        yData = self.getYData(copy=False)
+        yBase = numpy.broadcast_to(baseline, xData.shape)
+        xPixel, yPixel = plot.dataToPixel(xData, yData, axis=yAxis, check=False)
+        _, yBasePixel = plot.dataToPixel(xData, yBase, axis=yAxis, check=False)
+
+        with numpy.errstate(divide="ignore", invalid="ignore"):
+            ratio = (x - xPixel[:-1]) / numpy.diff(xPixel)
+            yCurveAt = yPixel[:-1] + ratio * numpy.diff(yPixel)
+            yBaseAt = yBasePixel[:-1] + ratio * numpy.diff(yBasePixel)
+            isPicked = (
+                (0 <= ratio)
+                & (ratio <= 1)
+                & (numpy.minimum(yCurveAt, yBaseAt) <= y)
+                & (y <= numpy.maximum(yCurveAt, yBaseAt))
+            )
+        segments = numpy.flatnonzero(isPicked)
+        if segments.size == 0:
+            return None
+        # On a point, pick only that point, as line picking does
+        return PickingResult(self, numpy.unique(segments + (ratio[segments] == 1)))
 
     def setData(
         self,
