@@ -80,10 +80,8 @@ def test_file_signals_on_model_synchronization(qWidgetFactory, qapp_utils, tmp_p
     root = events[0][1]
 
     window.getHdf5TreeView().findHdf5TreeModel().synchronizeH5pyObject(root)
-    for _ in range(250):  # The model reloads the file asynchronously
-        if len(events) >= 3:
-            break
-        qapp_utils.qWait(20)
+    # The model reloads the file asynchronously
+    qapp_utils.waitAsLongAs(lambda: len(events) < 3, msecs=20, nretries=250)
     reloaded = events[2][1]
     assert reloaded is not root
     assert events[1:] == [("closing", root, True), ("loaded", reloaded, True)]

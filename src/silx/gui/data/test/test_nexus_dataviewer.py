@@ -9,6 +9,7 @@ from silx.gui.data.DataViewer import DataViewer
 from silx.gui.plot import Plot2D
 from silx.gui.plot.items import ImageDataAggregated, ImageRgba
 from silx.gui.plot3d.items import Scatter3D
+from silx.gui.utils.testutils import SignalListener, TestCaseQt
 
 
 def test_image_no_interpretation(qapp_utils, qWidgetFactory, tmp_path):
@@ -20,10 +21,7 @@ def test_image_no_interpretation(qapp_utils, qWidgetFactory, tmp_path):
         h5file.create_dataset(name="y", data=numpy.arange(-5, 5))
         h5file.attrs["axes"] = ["y", "."]
 
-        widget.setData(h5file["/"])
-
-        # Wait for DataViewer to update the view, done with a QTimer
-        qapp_utils.qWait(100)
+        _setDataAndWait(widget, h5file["/"], qapp_utils)
 
         viewClasses = tuple(view.__class__ for view in widget.currentAvailableViews())
         assert viewClasses == (
@@ -49,10 +47,7 @@ def test_rgb_image_with_interpretation(qapp_utils, qWidgetFactory, tmp_path):
         )
         signal.attrs["interpretation"] = "rgb-image"
 
-        widget.setData(h5file["/"])
-
-        # Wait for DataViewer to update the view, done with a QTimer
-        qapp_utils.qWait(100)
+        _setDataAndWait(widget, h5file["/"], qapp_utils)
 
         viewClasses = tuple(view.__class__ for view in widget.currentAvailableViews())
         assert viewClasses == (
@@ -79,10 +74,7 @@ def test_image_with_non_affine_axis_becomes_scatter(
         h5file.create_dataset(name="y", data=numpy.arange(10))
         h5file.attrs["axes"] = ["y", "non_affine_x"]
 
-        widget.setData(h5file["/"])
-
-        # Wait for DataViewer to update the view, done with a QTimer
-        qapp_utils.qWait(100)
+        _setDataAndWait(widget, h5file["/"], qapp_utils)
 
         imageView = widget.currentAvailableViews()[0]
         plot: Plot2D = imageView.getWidget().getPlot()
@@ -110,10 +102,7 @@ def test_3d_scatter(qapp_utils, qWidgetFactory, tmp_path):
         h5file.create_dataset("y", data=x)
         h5file.create_dataset("z", data=x)
 
-        widget.setData(h5file["/"])
-
-        # Wait for DataViewer to update the view, done with a QTimer
-        qapp_utils.qWait(100)
+        _setDataAndWait(widget, h5file["/"], qapp_utils)
 
         viewClasses = tuple(view.__class__ for view in widget.currentAvailableViews())
         assert viewClasses == (
@@ -156,10 +145,7 @@ def test_scatter_with_units_and_errors(qapp_utils, qWidgetFactory, tmp_path):
         h5file.create_dataset("y", data=y).attrs["long_name"] = "Angle y (rad)"
         h5file.create_dataset("y_errors", data=y_errors)
 
-        widget.setData(h5file["/"])
-
-        # Wait for DataViewer to update the view, done with a QTimer
-        qapp_utils.qWait(100)
+        _setDataAndWait(widget, h5file["/"], qapp_utils)
 
         scatterView = widget.displayedView()
         assert isinstance(scatterView, DataViews._NXdataXYVScatterView)
@@ -171,3 +157,13 @@ def test_scatter_with_units_and_errors(qapp_utils, qWidgetFactory, tmp_path):
         numpy.testing.assert_array_equal(scatter.getYData(copy=False), y)
         numpy.testing.assert_array_equal(scatter.getXErrorData(copy=False), x_errors)
         numpy.testing.assert_array_equal(scatter.getYErrorData(copy=False), y_errors)
+
+
+def _setDataAndWait(
+    widget: DataViewer, data: h5py.Group, qapp_utils: TestCaseQt
+) -> None:
+    """Set the data and wait until the view displays it"""
+    displayed = SignalListener()
+    widget.dataDisplayed.connect(displayed)
+    widget.setData(data)
+    qapp_utils.waitAsLongAs(lambda: displayed.callCount() == 0)

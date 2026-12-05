@@ -23,13 +23,13 @@ def test_data_displayed_reports_updates_that_selection_changes_miss(
     frame.selectionChanged.connect(selected)
     frame.setData(numpy.arange(12).reshape(3, 4))
     frame.setDisplayMode(DataViews.RAW_MODE)
-    qapp_utils.qWait(30)
+    qapp_utils.waitAsLongAs(lambda: displayed.callCount() == 0)
     displayed.clear()
     selected.clear()
 
     # Same shape: the displayed data changes, the selection does not
     frame.setData(numpy.full((3, 4), 99))
-    qapp_utils.qWait(30)
+    qapp_utils.waitAsLongAs(lambda: displayed.callCount() == 0)
 
     assert displayed.callCount() == 1
     assert selected.callCount() == 0
@@ -39,7 +39,7 @@ def test_data_displayed_reports_updates_that_selection_changes_miss(
 
     # A different shape changes the selection as well
     frame.setData(numpy.arange(60).reshape(3, 4, 5))
-    qapp_utils.qWait(30)
+    qapp_utils.waitAsLongAs(lambda: displayed.callCount() == 0)
 
     assert displayed.callCount() == 1
     assert selected.callCount() == 1
