@@ -314,9 +314,7 @@ class Curve(
     @docstring(PointsBase)
     def pick(self, x: float, y: float) -> PickingResult | None:
         if self.isFill():
-            result = self._pickFill(x, y)
-            if result is not None:
-                return result
+            return self._pickFill(x, y)
         return super().pick(x, y)
 
     def _pickFill(self, x: float, y: float) -> PickingResult | None:
