@@ -41,6 +41,7 @@ from silx.math.combo import min_max
 from ...._glutils import gl
 from ...._glutils import Program, vertexBuffer, VertexBufferAttrib
 from ..._utils import axis_scale
+from ..utils import pickCurveIndices
 from .GLSupport import buildFillMaskIndices, mat4Identity, mat4Translate
 from .GLPlotImage import GLPlotItem
 
@@ -1392,79 +1393,12 @@ class GLPlotCurve2D(GLPlotItem):
         ):
             return None
 
-        # offset picking bounds
-        xPickMin = xPickMin - self.offset[0]
-        xPickMax = xPickMax - self.offset[0]
-        yPickMin = yPickMin - self.offset[1]
-        yPickMax = yPickMax - self.offset[1]
-
-        if self.lineDashPattern is not None:
-            # Using Cohen-Sutherland algorithm for line clipping
-            with numpy.errstate(invalid="ignore"):  # Ignore NaN comparison warnings
-                codes = (
-                    ((self.yData > yPickMax) << 3)
-                    | ((self.yData < yPickMin) << 2)
-                    | ((self.xData > xPickMax) << 1)
-                    | (self.xData < xPickMin)
-                )
-
-            notNaN = numpy.logical_not(
-                numpy.logical_or(numpy.isnan(self.xData), numpy.isnan(self.yData))
-            )
-
-            # Add all points that are inside the picking area
-            indices = numpy.nonzero(numpy.logical_and(codes == 0, notNaN))[0].tolist()
-
-            # Segment that might cross the area with no end point inside it
-            segToTestIdx = numpy.nonzero(
-                (codes[:-1] != 0) & (codes[1:] != 0) & ((codes[:-1] & codes[1:]) == 0)
-            )[0]
-
-            TOP, BOTTOM, RIGHT, LEFT = (1 << 3), (1 << 2), (1 << 1), (1 << 0)
-
-            for index in segToTestIdx:
-                if index not in indices:
-                    x0, y0 = self.xData[index], self.yData[index]
-                    x1, y1 = self.xData[index + 1], self.yData[index + 1]
-                    code1 = codes[index + 1]
-
-                    # check for crossing with horizontal bounds
-                    # y0 == y1 is a never event:
-                    # => pt0 and pt1 in same vertical area are not in segToTest
-                    if code1 & TOP:
-                        x = x0 + (x1 - x0) * (yPickMax - y0) / (y1 - y0)
-                    elif code1 & BOTTOM:
-                        x = x0 + (x1 - x0) * (yPickMin - y0) / (y1 - y0)
-                    else:
-                        x = None  # No horizontal bounds intersection test
-
-                    if x is not None and xPickMin <= x <= xPickMax:
-                        # Intersection
-                        indices.append(index)
-
-                    else:
-                        # check for crossing with vertical bounds
-                        # x0 == x1 is a never event (see remark for y)
-                        if code1 & RIGHT:
-                            y = y0 + (y1 - y0) * (xPickMax - x0) / (x1 - x0)
-                        elif code1 & LEFT:
-                            y = y0 + (y1 - y0) * (xPickMin - x0) / (x1 - x0)
-                        else:
-                            y = None  # No vertical bounds intersection test
-
-                        if y is not None and yPickMin <= y <= yPickMax:
-                            # Intersection
-                            indices.append(index)
-
-            indices.sort()
-
-        else:
-            with numpy.errstate(invalid="ignore"):  # Ignore NaN comparison warnings
-                indices = numpy.nonzero(
-                    (self.xData >= xPickMin)
-                    & (self.xData <= xPickMax)
-                    & (self.yData >= yPickMin)
-                    & (self.yData <= yPickMax)
-                )[0].tolist()
-
-        return tuple(indices) if len(indices) > 0 else None
+        return pickCurveIndices(
+            self.xData,
+            self.yData,
+            xPickMin - self.offset[0],
+            yPickMin - self.offset[1],
+            xPickMax - self.offset[0],
+            yPickMax - self.offset[1],
+            segments=self.lineDashPattern is not None,
+        )
