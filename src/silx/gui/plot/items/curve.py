@@ -326,29 +326,28 @@ class Curve(
         if not self.isVisible() or self._backendRenderer is None or plot is None:
             return None
 
-        xScale, yScale = (axis.getScale() for axis in self._getAxisInstances(plot))
+        yAxis = self.getYAxis()
         baseline = self.getBaseline(copy=False)
         if baseline is None:
             baseline = 0.0
-        baseline = axis_scale.clipToSafeRange(yScale, baseline)
-        xPick, yPick = plot.pixelToData(x, y, axis=self.getYAxis())
+        baseline = axis_scale.clipToSafeRange(plot.getYAxis(yAxis).getScale(), baseline)
 
-        # Work in the scaled data space where the fill segments are straight lines
-        xPick = axis_scale.apply(xScale, xPick)
-        yPick = axis_scale.apply(yScale, yPick)
-        xData = axis_scale.apply(xScale, self.getXData(copy=False))
-        yData = axis_scale.apply(yScale, self.getYData(copy=False))
-        yBase = axis_scale.apply(yScale, numpy.broadcast_to(baseline, xData.shape))
+        # Work in pixels where the fill segments are straight lines
+        xData = self.getXData(copy=False)
+        yData = self.getYData(copy=False)
+        yBase = numpy.broadcast_to(baseline, xData.shape)
+        xPixel, yPixel = plot.dataToPixel(xData, yData, axis=yAxis, check=False)
+        _, yBasePixel = plot.dataToPixel(xData, yBase, axis=yAxis, check=False)
 
         with numpy.errstate(divide="ignore", invalid="ignore"):
-            ratio = (xPick - xData[:-1]) / numpy.diff(xData)
-            yCurveAt = yData[:-1] + ratio * numpy.diff(yData)
-            yBaseAt = yBase[:-1] + ratio * numpy.diff(yBase)
+            ratio = (x - xPixel[:-1]) / numpy.diff(xPixel)
+            yCurveAt = yPixel[:-1] + ratio * numpy.diff(yPixel)
+            yBaseAt = yBasePixel[:-1] + ratio * numpy.diff(yBasePixel)
             isPicked = (
                 (0 <= ratio)
                 & (ratio <= 1)
-                & (numpy.minimum(yCurveAt, yBaseAt) <= yPick)
-                & (yPick <= numpy.maximum(yCurveAt, yBaseAt))
+                & (numpy.minimum(yCurveAt, yBaseAt) <= y)
+                & (y <= numpy.maximum(yCurveAt, yBaseAt))
             )
         segments = numpy.flatnonzero(isPicked)
         if segments.size == 0:
