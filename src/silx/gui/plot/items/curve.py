@@ -352,7 +352,8 @@ class Curve(
         segments = numpy.flatnonzero(isPicked)
         if segments.size == 0:
             return None
-        return PickingResult(self, segments)
+        # On a point, pick only that point, as line picking does
+        return PickingResult(self, numpy.unique(segments + (ratio[segments] == 1)))
 
     def setData(
         self,
