@@ -667,6 +667,11 @@ class TestPlotCurve(PlotWidgetTestCase):
             self.assertIsNotNone(result, scale)
             self.assertEqual(result.getIndices().tolist(), [7], scale)
 
+            # On a point: only that point is picked
+            for xData in (4, 10):
+                result = curve.pick(*self.plot.dataToPixel(xData, 0.5))
+                self.assertEqual(result.getIndices().tolist(), [xData], scale)
+
             # Above the fill: nothing is picked
             self.assertIsNone(curve.pick(*self.plot.dataToPixel(7.8, 11.9)), scale)
 
