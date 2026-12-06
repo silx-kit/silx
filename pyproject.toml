@@ -1,7 +1,8 @@
 [project]
 name = 'silx'
 dynamic = ['version',]
-license = {file = 'copyright'}
+license = 'MIT AND CC0-1.0 AND BSD-3-Clause'
+license-files = ['LICENSE', 'copyright']
 requires-python = '>=3.10'
 readme = 'README.rst'
 description = 'Silx tool-kit: collection of Python packages to support the development of data assessment, reduction and analysis applications at synchrotron radiation facilities'
@@ -18,7 +19,6 @@ classifiers = ["Development Status :: 5 - Production/Stable",
                "Environment :: X11 Applications :: Qt",
                "Intended Audience :: Education",
                "Intended Audience :: Science/Research",
-               "License :: OSI Approved :: MIT License",
                "Natural Language :: English",
                "Operating System :: MacOS",
                "Operating System :: Microsoft :: Windows",
@@ -42,7 +42,7 @@ dependencies = [
 [build-system]
 build-backend = 'mesonpy'
 requires = [
-    'meson-python',
+    'meson-python>=0.18',
     'cython>=3.1',
 ]
 
