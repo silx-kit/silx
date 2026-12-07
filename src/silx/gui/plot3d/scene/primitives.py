@@ -878,7 +878,7 @@ class Axes(Lines):
     def prepareGL2(self, ctx):
         # Order axes from back to front so they also render without depth test
         axisEndsInCameraCoords = ctx.objectToCamera.transformPoints(
-            self._vertices[1::2]
+            self.getAttribute("position", copy=False)[1::2]
         )
         axesOrder = numpy.argsort(axisEndsInCameraCoords[:, 2], kind="stable")
         vertexIndices = numpy.repeat(2 * axesOrder, 2).astype(numpy.uint8)
