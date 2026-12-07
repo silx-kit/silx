@@ -248,6 +248,10 @@ class NiceAutoDateFormatter(Formatter):
 class _PickableContainer(Container):
     """Artists container with a :meth:`contains` method"""
 
+    _MARKER_PICK_RADIUS_FACTOR = 5
+    _MARKER_PICK_REACH_EPSILON = 1
+    _MARKER_PICK_DEFAULT_DPI = 72
+
     def __init__(self, *args, **kwargs):
         Container.__init__(self, *args, **kwargs)
         self.__zorder = None
@@ -324,7 +328,11 @@ class _PickableContainer(Container):
         # which goes further at sharp corners
         markerTransform = Affine2D(transforms[0]) + markers.get_transform()
         vertices = markerTransform.transform(paths[0].vertices)
-        reach = numpy.nanmax(numpy.abs(vertices)) + 5 * max(pickradius, 0) + 1
+        reach = (
+            numpy.nanmax(numpy.abs(vertices))
+            + self._MARKER_PICK_RADIUS_FACTOR * max(pickradius, 0)
+            + self._MARKER_PICK_REACH_EPSILON
+        )
         with numpy.errstate(invalid="ignore"):
             around = numpy.flatnonzero(
                 (numpy.abs(centers[:, 0] - mouseevent.x) <= reach)
@@ -343,7 +351,11 @@ class _PickableContainer(Container):
         # Use the same marker size as the last draw (which is used for reach),
         # dpi can have changed since then: retrieve dpi from transforms
         scale = transforms[0][0, 0]
-        dpi = 72 * scale / numpy.sqrt(sizes[0]) if sizes[0] > 0 else 72
+        dpi = (
+            self._MARKER_PICK_DEFAULT_DPI * scale / numpy.sqrt(sizes[0])
+            if sizes[0] > 0
+            else self._MARKER_PICK_DEFAULT_DPI
+        )
         aroundMarkers.set_sizes(sizes, dpi)
         if not numpy.allclose(aroundMarkers.get_transforms(), transforms):
             return markers.contains(mouseevent)  # Not the expected transforms
