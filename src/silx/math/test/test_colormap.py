@@ -303,3 +303,20 @@ def test_normalize(data, expected_data, expected_vmin, expected_vmax):
         result.data,
         numpy.asarray(expected_data, dtype=numpy.uint8),
     )
+
+
+@pytest.mark.usefixtures("use_large_memory")
+@pytest.mark.parametrize("dtype", [numpy.uint16, numpy.float32])
+def test_cmap_more_than_2_31_elements(dtype):
+    """Test cmap with more elements than a signed 32-bit int can index
+
+    uint16 uses the LUT implementation and float32 the generic one.
+    """
+    size = 2**31 + 1
+    data = numpy.zeros(size, dtype=dtype)
+    data[-2:] = 1, 2
+    colors = numpy.array([[11], [22], [33]], dtype=numpy.uint8)
+
+    result = colormap.cmap(data, colors, 0, 2)
+    assert result.shape == (size, 1)
+    assert numpy.array_equal(result[[0, size - 2, size - 1], 0], [11, 22, 33])
