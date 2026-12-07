@@ -120,14 +120,14 @@ cdef class Normalization:
         :param float vmax: Upper bound of the range
         :rtype: Union[float,numpy.ndarray]
         """
-        cdef int length
+        cdef Py_ssize_t length, index
         cdef double[:] result
 
         if isinstance(data, numbers.Real):
             return self.apply_double(<double> data, vmin, vmax)
         else:
             data = numpy.asarray(data)
-            length = <int> data.size
+            length = data.size
             result = numpy.empty(length, dtype=numpy.float64)
             data1d = numpy.ravel(data)
             for index in range(length):
@@ -143,14 +143,14 @@ cdef class Normalization:
         :param float vmax: Upper bound of the range
         :rtype: Union[float,numpy.ndarray]
         """
-        cdef int length
+        cdef Py_ssize_t length, index
         cdef double[:] result
 
         if isinstance(data, numbers.Real):
             return self.revert_double(<double> data, vmin, vmax)
         else:
             data = numpy.asarray(data)
-            length = <int> data.size
+            length = data.size
             result = numpy.empty(length, dtype=numpy.float64)
             data1d = numpy.ravel(data)
             for index in range(length):
@@ -324,12 +324,12 @@ cdef image_types[:, ::1] compute_cmap(
     """
     cdef image_types[:, ::1] output
     cdef double scale, value, normalized_vmin, normalized_vmax
-    cdef int length, nb_channels, nb_colors
-    cdef int channel, index, lut_index, num_threads
+    cdef Py_ssize_t length, index
+    cdef int channel, lut_index, nb_channels, nb_colors, num_threads
 
     nb_colors = <int> colors.shape[0]
     nb_channels = <int> colors.shape[1]
-    length = <int> data.size
+    length = len(data)
 
     output = numpy.empty(
         (length, nb_channels),
@@ -408,10 +408,10 @@ cdef image_types[:, ::1] compute_cmap_with_lut(
     cdef double[:] values
     cdef image_types[:, ::1] lut
     cdef int type_min, type_max
-    cdef int nb_channels, length
-    cdef int channel, index, lut_index, num_threads
+    cdef Py_ssize_t length, index
+    cdef int channel, lut_index, nb_channels, num_threads
 
-    length = <int> data.size
+    length = len(data)
     nb_channels = <int> colors.shape[1]
 
     if lut_types is int8_t:
