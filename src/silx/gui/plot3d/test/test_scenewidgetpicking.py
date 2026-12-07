@@ -497,6 +497,36 @@ def test_indicator_axes_are_drawn_on_top_of_scene(
     assert _contains_color(indicator, (0, 255, 0))  # Y axis
 
 
+@pytest.mark.usefixtures("use_opengl")
+@pytest.mark.parametrize(
+    "direction, front, back",
+    [
+        ((-1, 1, 0), (255, 0, 0), (0, 255, 0)),  # X axis nearer to the camera
+        ((1, -1, 0), (0, 255, 0), (255, 0, 0)),  # Y axis nearer to the camera
+    ],
+)
+def test_indicator_axis_nearer_to_camera_is_in_front(
+    qWidgetFactory,
+    direction: tuple[int, int, int],
+    front: tuple[int, int, int],
+    back: tuple[int, int, int],
+) -> None:
+    """The X and Y axes cover the same segment on the screen"""
+    widget = qWidgetFactory(SceneWidget)
+    widget.resize(300, 300)
+    direction = numpy.array(direction) / numpy.sqrt(2)
+    camera = widget.viewport.camera.extrinsic
+    camera.setOrientation(direction, (0, 0, 1))
+    camera.position = -5 * direction
+    qt.QApplication.processEvents()
+
+    image = convertQImageToArray(widget.grab().toImage())
+    indicator = image[:100, -100:, :3]
+
+    assert _contains_color(indicator, front)
+    assert not _contains_color(indicator, back)
+
+
 def _indicator_position(widget: SceneWidget, location: str) -> tuple[int, int]:
     """Widget position of a location in the orientation indicator"""
     dx, y = _INDICATOR_POSITIONS[location]
