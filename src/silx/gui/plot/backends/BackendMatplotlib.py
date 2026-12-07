@@ -1615,6 +1615,8 @@ class BackendMatplotlibQt(BackendMatplotlib, FigureCanvasQTAgg):
     def _pickTriMesh(self, item, mouseEvent):
         """Returns the indices of the points of the triangle under the mouse.
 
+        The aim, compared to matplotlib, is to test all triangles at once.
+
         :returns: Indices of the triangle points sorted from furthest to
             closest to the mouse, or None if no triangle is picked
         """
@@ -1632,15 +1634,22 @@ class BackendMatplotlibQt(BackendMatplotlib, FigureCanvasQTAgg):
         yCorners = points[:, 1][triangles]
 
         # Inside a triangle, the point is on the same side of its 3 edges
-        noneNegative = numpy.ones(len(triangles), dtype=bool)
-        nonePositive = numpy.ones(len(triangles), dtype=bool)
-        for first, second in ((0, 1), (1, 2), (2, 0)):
-            side = (xCorners[:, second] - xCorners[:, first]) * (
-                y - yCorners[:, first]
-            ) - (yCorners[:, second] - yCorners[:, first]) * (x - xCorners[:, first])
-            noneNegative &= side >= 0
-            nonePositive &= side <= 0
-        pickedTriangles = numpy.flatnonzero(noneNegative | nonePositive)
+        leftOfAllEdges = numpy.ones(len(triangles), dtype=bool)
+        rightOfAllEdges = numpy.ones(len(triangles), dtype=bool)
+        # Loop over the 3 edges of the triangles
+        for first_corner, second_corner in ((0, 1), (1, 2), (2, 0)):
+            # Cross product of first_corner->second_corner and first_corner->mouse:
+            # > 0 if the mouse is left of the edge
+            crossProducts = (xCorners[:, second_corner] - xCorners[:, first_corner]) * (
+                y - yCorners[:, first_corner]
+            ) - (yCorners[:, second_corner] - yCorners[:, first_corner]) * (
+                x - xCorners[:, first_corner]
+            )
+            leftOfAllEdges &= crossProducts >= 0
+            rightOfAllEdges &= crossProducts <= 0
+
+        # Accept both cases, since the triangle corners can be listed in either order
+        pickedTriangles = numpy.flatnonzero(leftOfAllEdges | rightOfAllEdges)
         if len(pickedTriangles) == 0:
             return None
 
