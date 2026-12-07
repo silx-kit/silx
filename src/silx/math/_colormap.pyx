@@ -133,7 +133,7 @@ cdef class Normalization:
             for index in range(length):
                 result[index] = self.apply_double(
                     <double> data1d[index], vmin, vmax)
-            return numpy.array(result).reshape(data.shape)
+            return numpy.asarray(result).reshape(data.shape)
 
     def revert(self, data, double vmin, double vmax):
         """Revert normalization.
@@ -156,7 +156,7 @@ cdef class Normalization:
             for index in range(length):
                 result[index] = self.revert_double(
                     <double> data1d[index], vmin, vmax)
-            return numpy.array(result).reshape(data.shape)
+            return numpy.asarray(result).reshape(data.shape)
 
     cdef double apply_double(self, double value, double vmin, double vmax) noexcept nogil:
         """Apply normalization to a floating point value
@@ -427,7 +427,7 @@ cdef image_types[:, ::1] compute_cmap_with_lut(
         type_min = 0
         type_max = 65535
 
-    colors_dtype = numpy.array(colors).dtype
+    colors_dtype = numpy.asarray(colors).dtype
 
     values = numpy.arange(type_min, type_max + 1, dtype=numpy.float64)
     lut = compute_cmap(
