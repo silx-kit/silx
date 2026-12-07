@@ -253,29 +253,35 @@ class _TestAbstractDataViewer(TestCaseQt):
         data = data.reshape([10] * 4)
         widget = self.create_widget()
         widget.selectionChanged.connect(listener)
+        displayed = SignalListener()
+        widget.dataDisplayed.connect(displayed)
         widget.setData(data)
+
+        def waitForDisplay() -> None:
+            self.waitAsLongAs(lambda: displayed.callCount() == 0)
+            displayed.clear()
 
         widget.setDisplayMode(DataViews.PLOT1D_MODE)
         assert widget.displayedView().modeId() == DataViews.PLOT1D_MODE
-        self.qWait(200)
+        waitForDisplay()
         assert listener.arguments() == [((0, 0, 0, slice(None)), None)]
         listener.clear()
 
         widget.setDisplayMode(DataViews.PLOT2D_MODE)
         self.assertEqual(widget.displayedView().modeId(), DataViews.PLOT2D_MODE)
-        self.qWait(200)
+        waitForDisplay()
         assert listener.arguments() == [((0, 0, slice(None), slice(None)), None)]
         listener.clear()
 
         widget.setDisplayMode(DataViews.RAW_MODE)
         self.assertEqual(widget.displayedView().modeId(), DataViews.RAW_MODE)
-        self.qWait(200)
+        waitForDisplay()
         # Changing from 2D to 2D view: Selection didn't changed
         assert listener.callCount() == 0
 
         widget.setDisplayMode(DataViews.EMPTY_MODE)
         self.assertEqual(widget.displayedView().modeId(), DataViews.EMPTY_MODE)
-        self.qWait(200)
+        waitForDisplay()
         assert listener.arguments() == [(None, None)]
         listener.clear()
 
