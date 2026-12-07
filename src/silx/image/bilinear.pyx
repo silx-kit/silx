@@ -253,8 +253,8 @@ cdef class BilinearImage:
         :return: 2-tuple of float with the nearest local maximum
         """
         cdef:
-            int res, current0, current1
-            int i0, i1
+            Py_ssize_t res, current0, current1
+            Py_ssize_t i0, i1
             data_t tmp, sum0 = 0, sum1 = 0, sum = 0
             data_t a00, a01, a02, a10, a11, a12, a20, a21, a22
             data_t d00, d11, d01, denom, delta0, delta1
