@@ -97,38 +97,37 @@ def pickCurveIndices(
         TOP, BOTTOM, RIGHT, LEFT = (1 << 3), (1 << 2), (1 << 1), (1 << 0)
 
         for index in segToTestIdx:
-            if index not in indices:
-                x0, y0 = xData[index], yData[index]
-                x1, y1 = xData[index + 1], yData[index + 1]
-                code1 = codes[index + 1]
+            x0, y0 = xData[index], yData[index]
+            x1, y1 = xData[index + 1], yData[index + 1]
+            code1 = codes[index + 1]
 
-                # check for crossing with horizontal bounds
-                # y0 == y1 is a never event:
-                # => pt0 and pt1 in same vertical area are not in segToTest
-                if code1 & TOP:
-                    x = x0 + (x1 - x0) * (yPickMax - y0) / (y1 - y0)
-                elif code1 & BOTTOM:
-                    x = x0 + (x1 - x0) * (yPickMin - y0) / (y1 - y0)
+            # check for crossing with horizontal bounds
+            # y0 == y1 is a never event:
+            # => pt0 and pt1 in same vertical area are not in segToTest
+            if code1 & TOP:
+                x = x0 + (x1 - x0) * (yPickMax - y0) / (y1 - y0)
+            elif code1 & BOTTOM:
+                x = x0 + (x1 - x0) * (yPickMin - y0) / (y1 - y0)
+            else:
+                x = None  # No horizontal bounds intersection test
+
+            if x is not None and xPickMin <= x <= xPickMax:
+                # Intersection
+                indices.append(index)
+
+            else:
+                # check for crossing with vertical bounds
+                # x0 == x1 is a never event (see remark for y)
+                if code1 & RIGHT:
+                    y = y0 + (y1 - y0) * (xPickMax - x0) / (x1 - x0)
+                elif code1 & LEFT:
+                    y = y0 + (y1 - y0) * (xPickMin - x0) / (x1 - x0)
                 else:
-                    x = None  # No horizontal bounds intersection test
+                    y = None  # No vertical bounds intersection test
 
-                if x is not None and xPickMin <= x <= xPickMax:
+                if y is not None and yPickMin <= y <= yPickMax:
                     # Intersection
                     indices.append(index)
-
-                else:
-                    # check for crossing with vertical bounds
-                    # x0 == x1 is a never event (see remark for y)
-                    if code1 & RIGHT:
-                        y = y0 + (y1 - y0) * (xPickMax - x0) / (x1 - x0)
-                    elif code1 & LEFT:
-                        y = y0 + (y1 - y0) * (xPickMin - x0) / (x1 - x0)
-                    else:
-                        y = None  # No vertical bounds intersection test
-
-                    if y is not None and yPickMin <= y <= yPickMax:
-                        # Intersection
-                        indices.append(index)
 
         indices.sort()
 
