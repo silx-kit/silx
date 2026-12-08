@@ -941,7 +941,6 @@ class _PygfxShapeItem(dict):
         shape,
         color,
         fill,
-        overlay,
         linewidth,
         linestyle,
         gapcolor,
@@ -974,7 +973,6 @@ class _PygfxShapeItem(dict):
                 "dashoffset": dashOffset,
                 "dashpattern": dashPattern,
                 "gapcolor": None if gapcolor is None else colors.rgba(gapcolor),
-                "overlay": overlay,
             }
         )
         self.sceneObjects = _SceneObjects()
@@ -1007,8 +1005,7 @@ class _PygfxMarkerItem(dict):
             symbol = "+"
 
         # Apply constraint
-        isConstraint = constraint is not None and x is not None and y is not None
-        if isConstraint:
+        if constraint is not None and x is not None and y is not None:
             x, y = constraint(x, y)
 
         dashOffset, dashPattern = _lineStyleToDashOffsetPattern(linestyle)
@@ -1019,11 +1016,9 @@ class _PygfxMarkerItem(dict):
                 "y": y,
                 "text": text,
                 "color": colors.rgba(color),
-                "constraint": constraint if isConstraint else None,
                 "symbol": symbol,
                 "symbolsize": symbolsize,
                 "linewidth": linewidth,
-                "linestyle": linestyle,
                 "dashoffset": dashOffset,
                 "dashpattern": dashPattern,
                 "yaxis": yaxis,
@@ -1918,7 +1913,6 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
             shape,
             color,
             fill,
-            overlay,
             linewidth,
             linestyle,
             gapcolor,
