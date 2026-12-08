@@ -29,8 +29,10 @@ __date__ = "26/01/2018"
 
 
 import logging
+import numpy
 import pytest
 
+from silx.gui.utils.image import convertQImageToArray
 from silx.gui.utils.testutils import TestCaseQt
 
 from silx.gui import qt
@@ -84,3 +86,23 @@ class PlotWidgetTestCase(TestCaseQt):
         self.qapp.processEvents()
         self._waitForPlotClosed()
         super().tearDown()
+
+
+RED, BLUE = (255, 0, 0), (0, 0, 255)
+
+
+def renderPlot(plot: PlotWidget) -> tuple[numpy.ndarray, float]:
+    """Draw the plot now and return its RGB image and device pixel ratio"""
+    image = convertQImageToArray(plot.grab().toImage())
+    return image[..., :3], image.shape[0] / plot.getWidgetHandle().height()
+
+
+def imagePixels(values, ratio: float) -> tuple[int, ...]:
+    """Round widget pixel values to pixels of the rendered image"""
+    return tuple(round(value * ratio) for value in values)
+
+
+def rgbImage(color, size=10):
+    image = numpy.zeros((size, size, 3), dtype=numpy.uint8)
+    image[...] = color
+    return image
