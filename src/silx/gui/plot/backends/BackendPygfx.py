@@ -1244,7 +1244,11 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
         self._plotFrame.dotsPerInch = self.getDotsPerInch()
 
     def _syncCamera(self):
-        """Update the plot area camera and the data to pixel transforms."""
+        """Update the cameras and the data to pixel transforms."""
+        # Widget pixels, y downward
+        w, h = self._plotFrame.size
+        self._screenCamera.show_rect(0, w, h, 0, depth=max(w, h, 1))
+
         # Plot area in widget pixels, y downward
         left, top = self._plotFrame.plotOrigin
         width, height = self._plotFrame.plotSize
@@ -1290,13 +1294,6 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
         w, h = self._plotFrame.size
         if w <= 2 or h <= 2:
             return [], []
-
-        # Set screen camera to pixel coordinates (Y=0 at top, Y=h at bottom)
-        # show_rect(left, right, top, bottom):
-        # PlotFrameCore uses Y=0=top, Y=h=bottom (pixel convention)
-        # In pygfx: height = bottom - top, so top=h, bottom=0 flips Y axis
-        extent = max(w, h, 1.0)
-        self._screenCamera.show_rect(0, w, h, 0, depth=extent)
 
         # Build vertices and labels from the core
         vertices, gridVertices, labelDicts = self._plotFrame._buildVerticesAndLabels()
