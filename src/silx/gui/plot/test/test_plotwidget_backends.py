@@ -629,7 +629,9 @@ def testErrorBarEnds(plotWidget, monkeypatch):
     monkeypatch.setattr(
         widget, "getDotsPerInch", lambda: 288.0 * widget.devicePixelRatioF()
     )
-    plotWidget.addCurve((50,), (50,), xerror=20, linestyle=" ", resetzoom=False)
+    plotWidget.addCurve(
+        (50,), (50,), xerror=20, color="black", linestyle=" ", resetzoom=False
+    )
     plotWidget.setLimits(0, 100, 0, 100)
     image, ratio = renderPlot(plotWidget)
     image = image.max(axis=2)
@@ -900,19 +902,25 @@ def testOnePointAsymmetricErrorBar(plotWidget):
         assert (tick.max() < 128) if drawn else (tick.min() > 250), y
 
 
-@_BACKENDS
+@pytest.mark.parametrize("plotWidget", ["mpl", "pygfx"], indirect=True)
 @pytest.mark.parametrize(
-    "color", ["red", numpy.array(((255, 0, 0, 255),), dtype=numpy.uint8)]
+    "color, expected",
+    [
+        ("red", (255, 0, 0)),
+        (numpy.array(((255, 0, 0, 255),), dtype=numpy.uint8), (0, 0, 0)),
+    ],
 )
-def testErrorBarColor(plotWidget, color):
-    """Error bars are black whatever the curve color"""
+def testErrorBarColor(qapp, plotWidget, color, expected):
+    """Error bars have the curve color, black for per point colors"""
     plotWidget.addCurve((0.5,), (0.5,), xerror=0.2, yerror=0.2, color=color)
     plotWidget.setLimits(0, 1, 0, 1)
+    qapp.processEvents()
     image, ratio = renderPlot(plotWidget)
+    image = image.astype(int)
     px, py = imagePixels(plotWidget.dataToPixel(0.5, 0.4), ratio)
-    assert image[py, px - 2 : px + 3].max(axis=1).min() < 128
+    assert numpy.abs(image[py, px - 2 : px + 3] - expected).max(axis=1).min() < 64
     px, py = imagePixels(plotWidget.dataToPixel(0.4, 0.5), ratio)
-    assert image[py - 2 : py + 3, px].max(axis=1).min() < 128
+    assert numpy.abs(image[py - 2 : py + 3, px] - expected).max(axis=1).min() < 64
 
 
 @_BACKENDS
@@ -1000,12 +1008,11 @@ def testLargeCoordinates(plotWidget, kind):
         )
         plotWidget.getScatter().setSymbolSize(20)
     elif kind == "errorbars":  # Black, crossing from points out of the plot
+        style = dict(color="black", linestyle=" ")
         plotWidget.addCurve(
-            (_LARGE - 1,), (_LARGE + 0.45,), legend="x", xerror=1.75, linestyle=" "
+            (_LARGE - 1,), (_LARGE + 0.45,), legend="x", xerror=1.75, **style
         )
-        plotWidget.addCurve(
-            (center,), (_LARGE - 1,), legend="y", yerror=1.75, linestyle=" "
-        )
+        plotWidget.addCurve((center,), (_LARGE - 1,), legend="y", yerror=1.75, **style)
     elif kind == "fill":
         plotWidget.addCurve(
             (_LARGE, center, _LARGE + 1),
