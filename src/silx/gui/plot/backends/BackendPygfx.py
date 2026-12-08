@@ -627,19 +627,19 @@ class _PygfxCurveItem:
                         gfx.Points(gfx.Geometry(positions=vertices), tickMat)
                     )
 
+        # Vertices of the line and the symbols
+        positions = numpy.zeros((len(x), 3), dtype=numpy.float32)
+        positions[:, 0] = x
+        positions[:, 1] = y
+        colorKwargs = {}
+        if perVertexColor:
+            colorBuffer = gfx.Buffer(vertexColors)
+            colorKwargs = {"colors": colorBuffer, "edge_colors": colorBuffer}
+        geom = gfx.Geometry(positions=positions, **colorKwargs)
+
         # Line
         dashOffset, dashPattern = _lineStyleToDashOffsetPattern(linestyle)
         if dashPattern is not None and len(x) > 1:
-            positions = numpy.zeros((len(x), 3), dtype=numpy.float32)
-            positions[:, 0] = x
-            positions[:, 1] = y
-
-            lineKwargs = {}
-            if perVertexColor:
-                lineKwargs["colors"] = vertexColors
-
-            geom = gfx.Geometry(positions=positions, **lineKwargs)
-
             if gapcolor is not None and dashPattern:
                 gapMat = _lineMaterial(
                     gfx.Color(*colors.rgba(gapcolor)),
@@ -663,15 +663,6 @@ class _PygfxCurveItem:
         )
         hasSymbols = mat is not None
         if hasSymbols:
-            positions = numpy.zeros((len(x), 3), dtype=numpy.float32)
-            positions[:, 0] = x
-            positions[:, 1] = y
-
-            pointKwargs = {}
-            if perVertexColor:
-                pointKwargs["colors"] = pointKwargs["edge_colors"] = vertexColors
-
-            geom = gfx.Geometry(positions=positions, **pointKwargs)
             self.pointMaterials.append((mat, symbol, symbolsize))
             self.group.add(gfx.Points(geom, mat))
 
