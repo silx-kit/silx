@@ -1957,14 +1957,7 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
             super().setCursor(qt.QCursor(cursor))
 
     def setGraphCursor(self, flag, color, linewidth, linestyle):
-        if flag:
-            color = colors.rgba(color)
-            crosshairCursor = color, linewidth
-        else:
-            crosshairCursor = None
-
-        if crosshairCursor != self._crosshairCursor:
-            self._crosshairCursor = crosshairCursor
+        self._crosshairCursor = (colors.rgba(color), linewidth) if flag else None
 
     _PICK_OFFSET = 3
 
