@@ -99,10 +99,9 @@ def test_use_disables_attribute_arrays(qWidgetFactory):
     widget.makeCurrent()
     with Context.current(widget.context()):
         valueProgram.use()
-        locations = sorted(valueProgram.attributes.values())
-        for location in locations:
+        for location in valueProgram.attributes.values():
             gl.glEnableVertexAttribArray(location)
-        assert _enabledAttributeArrays() == locations
+        assert _enabledAttributeArrays() == sorted(valueProgram.attributes.values())
 
         positionProgram.use()
         assert _enabledAttributeArrays() == []
