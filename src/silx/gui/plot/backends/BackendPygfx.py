@@ -625,9 +625,9 @@ class _PygfxCurveItem:
             if fillObj is not None:
                 self.group.add(fillObj)
 
-        # Error bars, then their ticks, in black whatever the curve color
+        # Error bars, then their ticks
         if xerror is not None or yerror is not None:
-            errorColor = gfx.Color(0, 0, 0, 1)
+            errorColor = gfx.Color(0, 0, 0, 1) if perVertexColor else uniformColor
             xVertices, yVertices = self._errorBarVertices(x, y, xerror, yerror)
             segments = numpy.concatenate((xVertices, yVertices)).reshape(-1, 2, 3)
             segments = segments[numpy.isfinite(segments).all(axis=(1, 2))]
