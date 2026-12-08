@@ -806,9 +806,6 @@ class _PygfxImageItem:
         """Data coordinates of the group origin: the image transform holds its origin"""
         self._imageObj = None
         self._scalarShape = None
-        self._origin = origin
-        self._scale = scale
-        self._dataShape = numpy.asarray(data).shape[:2]
 
         self._build(data, origin, scale, colormap, alpha)
 
