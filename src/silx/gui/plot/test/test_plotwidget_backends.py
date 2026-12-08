@@ -105,6 +105,14 @@ def testRgbaImageDtype(plotWidget, rgba):
 
 
 @_BACKENDS
+def testBackgroundColor(plotWidget):
+    """The background color fills the widget around the plot area"""
+    plotWidget.setBackgroundColor("red")
+    image, _ = renderPlot(plotWidget)
+    assert tuple(image[1, 1]) == RED
+
+
+@_BACKENDS
 def testPlotAreaLayers(plotWidget):
     """Grid and data background are under items, markers are over them"""
     plotWidget.setGraphGrid("both")
