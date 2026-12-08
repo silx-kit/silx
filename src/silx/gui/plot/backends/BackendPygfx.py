@@ -824,21 +824,7 @@ class _PygfxImageItem:
 
     def _buildScalar(self, data, origin, scale, colormap, alpha):
         self._scalarShape = data.shape
-
-        if colormap is not None:
-            rgba = colormap.applyToData(data)  # (H, W, 4) uint8
-        else:
-            # No colormap: autoscale to grayscale
-            finite = data[numpy.isfinite(data)]
-            vmin = float(finite.min()) if finite.size else 0.0
-            vmax = float(finite.max()) if finite.size else 1.0
-            if vmin >= vmax:
-                vmax = vmin + 1.0
-            gray = (numpy.clip((data - vmin) / (vmax - vmin), 0.0, 1.0) * 255).astype(
-                numpy.uint8
-            )
-            rgba = numpy.dstack([gray, gray, gray, numpy.full_like(gray, 255)])
-
+        rgba = colormap.applyToData(data)  # (H, W, 4) uint8
         self._uploadRGBA(rgba, origin, scale, alpha)
 
     def _buildRGBA(self, data, origin, scale, alpha):
