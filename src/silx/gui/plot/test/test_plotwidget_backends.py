@@ -901,6 +901,46 @@ def testOnePointAsymmetricErrorBar(plotWidget):
         assert (tick.max() < 128) if drawn else (tick.min() > 250), y
 
 
+@pytest.mark.parametrize("plotWidget", ["mpl", "gl", "pygfx"], indirect=True)
+@pytest.mark.parametrize("axis", ["x", "y"])
+@pytest.mark.parametrize("scale", ["linear", "log"])
+def testErrorBarColumn(qapp, plotWidget, axis, scale):
+    """An Nx1 error holds the error of each point"""
+
+    def point(value, position):
+        return (value, position) if axis == "x" else (position, value)
+
+    positions, errors = (0.25, 0.5, 0.75), numpy.array(((1.0,), (2.0,), (4.0,)))
+    getattr(plotWidget, f"get{axis.upper()}Axis")().setScale(scale)
+    plotWidget.addCurve(
+        *point((10, 10, 10), positions),
+        **{f"{axis}error": errors},
+        color="black",
+        linestyle=" ",
+        resetzoom=False,
+    )
+    (xmin, xmax), (ymin, ymax) = point((5, 20), (0, 1))
+    plotWidget.setLimits(xmin, xmax, ymin, ymax)
+    qapp.processEvents()
+    image, ratio = renderPlot(plotWidget)
+    image = image.max(axis=2)
+
+    def pixel(value, position):
+        return numpy.array(
+            imagePixels(plotWidget.dataToPixel(*point(value, position)), ratio)
+        )
+
+    for position, error in zip(positions, errors.ravel()):
+        for end in (10 - error, 10 + error):
+            inward = numpy.sign(pixel(10, position) - pixel(end, position))
+            across = numpy.abs(inward[::-1])
+            for step, ink in ((3, True), (-4, False)):
+                center = pixel(end, position) + step * inward
+                column, row = numpy.transpose([center + k * across for k in (-1, 0, 1)])
+                darkest = image[row, column].min()
+                assert (darkest < 128) if ink else (darkest > 250), (position, end)
+
+
 @pytest.mark.parametrize("plotWidget", ["mpl", "pygfx"], indirect=True)
 @pytest.mark.parametrize(
     "color, expected",

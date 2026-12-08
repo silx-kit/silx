@@ -1548,7 +1548,23 @@ class PointsBase(DataItem, SymbolSingleSizeMixIn, AlphaMixIn):
         self._boundsCache = {}
 
     @staticmethod
+    def _flattenErrorColumn(
+        error: numpy.ndarray | numbers.Number | None,
+        length: int,
+    ) -> numpy.ndarray | numbers.Number | None:
+        """Returns an Nx1 error as an N array, and any other error unchanged"""
+        if (
+            isinstance(error, numpy.ndarray)
+            and error.ndim == 2
+            and error.shape[1] == 1
+            and length != 1
+        ):
+            return numpy.ravel(error)
+        return error
+
+    @classmethod
     def _errorAs2DArray(
+        cls,
         error: numpy.ndarray | numbers.Number,
         length: int,
     ) -> numpy.ndarray:
@@ -1562,12 +1578,8 @@ class PointsBase(DataItem, SymbolSingleSizeMixIn, AlphaMixIn):
         if not isinstance(error, numpy.ndarray):
             error = numpy.full((length,), error, dtype=numpy.float64)
 
-        # Convert Nx1 to N array
-        if error.ndim == 2 and error.shape[1] == 1 and length != 1:
-            error = numpy.ravel(error)
-
         # Return 2D array
-        return numpy.atleast_2d(error)
+        return numpy.atleast_2d(cls._flattenErrorColumn(error, length))
 
     @classmethod
     def _logFilterError(
@@ -1672,8 +1684,12 @@ class PointsBase(DataItem, SymbolSingleSizeMixIn, AlphaMixIn):
         """
         x = self.getXData(copy=False)
         y = self.getYData(copy=False)
-        xerror = self._filterNegativeValues(self.getXErrorData(copy=False))
-        yerror = self._filterNegativeValues(self.getYErrorData(copy=False))
+        xerror = self._filterNegativeValues(
+            self._flattenErrorColumn(self.getXErrorData(copy=False), len(x))
+        )
+        yerror = self._filterNegativeValues(
+            self._flattenErrorColumn(self.getYErrorData(copy=False), len(y))
+        )
 
         if xPositive or yPositive:
             clipped = self._getClippingBoolArray(xPositive, yPositive)
