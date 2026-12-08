@@ -1083,7 +1083,6 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
 
         self._defaultFont = None
 
-        self._dataBackgroundColor = (1.0, 1.0, 1.0, 1.0)
 
         self._keepDataAspectRatio = False
         self._crosshairCursor = None
@@ -1111,7 +1110,7 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
         # Data area background: updated by setBackgroundColors
         self._bgObj = gfx.Background(
             None,
-            _material(gfx.BackgroundMaterial, gfx.Color(*self._dataBackgroundColor)),
+            _material(gfx.BackgroundMaterial, gfx.Color(1, 1, 1, 1)),
         )
         self._gridGroup = gfx.Group()
         self._plotBackgroundScene = gfx.Scene()
@@ -2412,7 +2411,6 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
 
     def setBackgroundColors(self, backgroundColor, dataBackgroundColor):
         self._screenBg.material.set_colors(backgroundColor)
-        self._dataBackgroundColor = dataBackgroundColor
 
         if dataBackgroundColor is None:
             self._bgObj.visible = False
