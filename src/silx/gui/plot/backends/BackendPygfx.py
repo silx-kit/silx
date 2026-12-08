@@ -144,41 +144,33 @@ _DASH_PATTERNS = {
 }
 
 
-class _GLLineMaterial(gfx.LineMaterial):
-    """Line material ending lines and dashes square"""
+class _LineMaterial(gfx.LineMaterial):
+    """Line material measuring dashes in the size of the rect it renders into"""
 
 
-@register_wgpu_render_function(gfx.Line, _GLLineMaterial)
-class _GLLineShader(LineShader):
-    def get_code(self):
-        return (
-            super()
-            .get_code()
-            .replace("alpha = sqrt(alpha);", "")
-            .replace(
-                "let dist_to_stroke_dash_p = length(vec_to_dash_p) - half_thickness_p;",
-                "let dist_to_stroke_dash_p = select(-1e9, 1e9, dist_to_dash_p > 0.0);",
-            )
-            .replace(
-                "var dist_to_stroke_p = length(segment_coord_p) - half_thickness_p;",
-                "var dist_to_stroke_p = length(segment_coord_p) - half_thickness_p;\n"
-                "if (!is_join && segment_coord_p.x != 0.0) { discard; }",
-            )
-        )
-
+@register_wgpu_render_function(gfx.Line, _LineMaterial)
+class _LineShader(LineShader):
     def bake_function(self, wobject, camera, logical_size):
         super().bake_function(wobject, camera, camera._view_size)
 
 
-class _GLLineSegmentMaterial(gfx.LineSegmentMaterial):
-    """Line segment material ending segments square"""
+def _lineMaterial(color, dashOffset: float, dashPattern: tuple, **kwargs):
+    """Material of lines with the dashes (dashOffset, dashPattern) in line widths.
 
-
-@register_wgpu_render_function(gfx.Line, _GLLineSegmentMaterial)
-class _GLLineSegmentShader(_GLLineShader):
-    def __init__(self, wobject):
-        super().__init__(wobject)
-        self["line_type"] = "segment"
+    pygfx ends dashes round, half the line width beyond their length.
+    """
+    pattern = []
+    for dash, gap in zip(dashPattern[::2], dashPattern[1::2]):
+        shortened = max(dash - 1.0, 0.0)
+        pattern += [shortened, gap + dash - shortened]
+    return _material(
+        _LineMaterial,
+        aa=True,
+        color=color,
+        dash_pattern=tuple(pattern),
+        dash_offset=dashOffset - 0.5,
+        **kwargs,
+    )
 
 
 class _SRGBVertexMeshMaterial(gfx.MeshBasicMaterial):
@@ -402,13 +394,7 @@ def _pixelLine(count: int, color, dashOffset=0.0, dashPattern=()) -> gfx.Line:
     """Line of count points set by _setPositions"""
     return gfx.Line(
         gfx.Geometry(positions=numpy.zeros((count, 3), numpy.float32)),
-        _material(
-            _GLLineMaterial,
-            aa=True,
-            color=gfx.Color(*color),
-            dash_pattern=dashPattern,
-            dash_offset=dashOffset,
-        ),
+        _lineMaterial(gfx.Color(*color), dashOffset, dashPattern),
     )
 
 
@@ -647,7 +633,7 @@ class _PygfxCurveItem:
             segments = segments[numpy.isfinite(segments).all(axis=(1, 2))]
             if len(segments) > 0:
                 errGeom = gfx.Geometry(positions=segments.reshape(-1, 3))
-                errMat = _material(_GLLineSegmentMaterial, aa=True, color=errorColor)
+                errMat = _material(gfx.LineSegmentMaterial, aa=True, color=errorColor)
                 self.lineMaterials.append((errMat, 1.0))
                 self.group.add(gfx.Line(errGeom, errMat))
             for tickSymbol, vertices in (("|", xVertices), ("_", yVertices)):
@@ -673,24 +659,18 @@ class _PygfxCurveItem:
             geom = gfx.Geometry(positions=positions, **lineKwargs)
 
             if gapcolor is not None and dashPattern:
-                gapOffset, gapPattern = _gapDashOffsetPattern(dashOffset, dashPattern)
-                gapMat = _material(
-                    _GLLineMaterial,
-                    aa=True,
-                    color=gfx.Color(*colors.rgba(gapcolor)),
-                    dash_pattern=gapPattern,
-                    dash_offset=gapOffset,
+                gapMat = _lineMaterial(
+                    gfx.Color(*colors.rgba(gapcolor)),
+                    *_gapDashOffsetPattern(dashOffset, dashPattern),
                 )
                 self.lineMaterials.append((gapMat, linewidth))
                 self.group.add(gfx.Line(geom, gapMat))
 
-            mat = _material(
-                _GLLineMaterial,
-                aa=True,
-                color=uniformColor,
+            mat = _lineMaterial(
+                uniformColor,
+                dashOffset,
+                dashPattern,
                 color_mode="vertex" if perVertexColor else "uniform",
-                dash_pattern=dashPattern,
-                dash_offset=dashOffset,
             )
             self.lineMaterials.append((mat, linewidth))
             self.group.add(gfx.Line(geom, mat))
