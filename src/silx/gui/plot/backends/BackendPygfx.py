@@ -130,16 +130,16 @@ def _rasterText(
     return raster
 
 
-# silx linestyle -> (offset, dash pattern) in line widths:
-# a None pattern draws no line, () a solid line
+# silx linestyle -> dash pattern in line widths:
+# None draws no line, () a solid line
 _DASH_PATTERNS = {
-    "": (0.0, None),
-    " ": (0.0, None),
-    "-": (0.0, ()),
-    "--": (0.0, (3.7, 1.6, 3.7, 1.6)),
-    "-.": (0.0, (6.4, 1.6, 1, 1.6)),
-    ":": (0.0, (1, 1.65, 1, 1.65)),
-    None: (0.0, None),
+    "": None,
+    " ": None,
+    "-": (),
+    "--": (3.7, 1.6, 3.7, 1.6),
+    "-.": (6.4, 1.6, 1, 1.6),
+    ":": (1, 1.65, 1, 1.65),
+    None: None,
 }
 
 
@@ -239,7 +239,7 @@ def _createRenderer(target, pixelScale: float = 1) -> gfx.WgpuRenderer:
 def _lineStyleToDashOffsetPattern(linestyle):
     """Convert a silx linestyle to its dash (offset, pattern)"""
     if linestyle is None or isinstance(linestyle, str):
-        return _DASH_PATTERNS[linestyle]
+        return 0.0, _DASH_PATTERNS[linestyle]
     offset, pattern = linestyle
     return float(offset), () if pattern is None else tuple(pattern)
 
