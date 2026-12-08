@@ -6,12 +6,12 @@ from silx.gui.plot.items import BoundingRect, XAxisExtent, YAxisExtent
 from silx.utils.enum import Enum
 
 
-@pytest.mark.parametrize("error_ndim", [None, 1, 2])
+@pytest.mark.parametrize("error_ndim", [None, 1, 2, "Nx1"])
 @pytest.mark.parametrize("free_axis", ["yleft", "yright", "x"])
 def test_curve_bounds_vs_reset_zoom(qapp, qWidgetFactory, free_axis, error_ndim):
     """
     Test that resetting the zoom takes a fixed axis range into account,
-    for curves without errors, with 1D errors and with 2D errors.
+    for curves without errors, with 1D, 2D and Nx1 errors.
     """
     plot = qWidgetFactory(PlotWindow)
     items = []
@@ -27,7 +27,7 @@ def test_curve_bounds_vs_reset_zoom(qapp, qWidgetFactory, free_axis, error_ndim)
 
     if error_ndim is None:
         xerror = yerror = None
-    elif error_ndim == 1:
+    elif error_ndim in (1, "Nx1"):
         xerror = numpy.full(x_in.size, 0.5)
         yerror = numpy.full(y_in.size, 1.0)
     elif error_ndim == 2:
@@ -61,14 +61,27 @@ def test_curve_bounds_vs_reset_zoom(qapp, qWidgetFactory, free_axis, error_ndim)
     else:
         raise ValueError(free_axis)
 
+    def as_given(error):
+        return error[:, numpy.newaxis] if error_ndim == "Nx1" else error
+
     # Curves
     item = plot.addCurve(
-        x_in, y_in, xerror=xerror, yerror=yerror, legend="IN", yaxis=yaxisarg
+        x_in,
+        y_in,
+        xerror=as_given(xerror),
+        yerror=as_given(yerror),
+        legend="IN",
+        yaxis=yaxisarg,
     )
     items.append((x_in, y_in, item))
 
     item = plot.addCurve(
-        x_out, y_out, xerror=xerror, yerror=yerror, legend="OUT", yaxis=yaxisarg
+        x_out,
+        y_out,
+        xerror=as_given(xerror),
+        yerror=as_given(yerror),
+        legend="OUT",
+        yaxis=yaxisarg,
     )
     items.append((x_out, y_out, item))
 

@@ -1650,6 +1650,18 @@ class PointsBase(DataItem, SymbolSingleSizeMixIn, AlphaMixIn):
 
         return numpy.clip(data, 0, None)  # Also works for scalars
 
+    @classmethod
+    def _maskError(
+        cls,
+        error: numpy.ndarray | numbers.Number | None,
+        mask: numpy.ndarray,
+    ) -> numpy.ndarray | numbers.Number | None:
+        """Returns the errors of the points selected by mask"""
+        if error is None or numpy.ndim(error) == 0:
+            return error
+        error = cls._errorAs2DArray(error, len(mask))[:, mask]
+        return error[0] if len(error) == 1 else error
+
     def _filterData(self, xPositive, yPositive):
         """Filter out errors<0 and values with x or y <= 0 on log axes
 
@@ -1794,11 +1806,8 @@ class PointsBase(DataItem, SymbolSingleSizeMixIn, AlphaMixIn):
         if mask is not None:
             x = x[mask]
             y = y[mask]
-
-            if xerror is not None and numpy.size(xerror) > 1:
-                xerror = xerror[..., mask]
-            if yerror is not None and numpy.size(yerror) > 1:
-                yerror = yerror[..., mask]
+            xerror = self._maskError(xerror, mask)
+            yerror = self._maskError(yerror, mask)
 
         return x, y, xerror, yerror
 
