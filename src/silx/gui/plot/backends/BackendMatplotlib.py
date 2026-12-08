@@ -773,20 +773,6 @@ class BackendMatplotlib(BackendBase.BackendBase):
             else:
                 errorbarColor = color
 
-            # Convert error from Nx1 array to 1D array
-            if (
-                isinstance(xerror, numpy.ndarray)
-                and xerror.ndim == 2
-                and xerror.shape[1] == 1
-            ):
-                xerror = numpy.ravel(xerror)
-            if (
-                isinstance(yerror, numpy.ndarray)
-                and yerror.ndim == 2
-                and yerror.shape[1] == 1
-            ):
-                yerror = numpy.ravel(yerror)
-
             errorbars = axes.errorbar(
                 x, y, xerr=xerror, yerr=yerror, linestyle=" ", color=errorbarColor
             )
