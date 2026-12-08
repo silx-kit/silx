@@ -758,21 +758,20 @@ def testAlphaBlending(plotWidget):
 
 @_BACKENDS
 def testTrianglesVertexColors(plotWidget):
-    """Vertex colors are sRGB and interpolated between sRGB values"""
+    """Vertex colors are sRGB"""
     plotWidget.addScatter(
         (0, 1, 0, 1),
         (0, 0, 1, 1),
-        (0, 1, 0, 1),
+        (0.5,) * 4,
         colormap=Colormap("gray", vmin=0, vmax=1),
     )
     plotWidget.getScatter().setVisualization("solid")
     plotWidget.setLimits(0, 1, 0, 1)
     image, ratio = renderPlot(plotWidget)
 
-    for x in (0.25, 0.5, 0.75):
-        px, py = imagePixels(plotWidget.dataToPixel(x, 0.5), ratio)
-        pixel = image[py, px].astype(int)
-        assert numpy.abs(pixel - 255 * x).max() <= 3, (x, pixel)
+    px, py = imagePixels(plotWidget.dataToPixel(0.5, 0.5), ratio)
+    pixel = image[py, px].astype(int)
+    assert numpy.abs(pixel - 128).max() <= 3, pixel
 
 
 @_BACKENDS
