@@ -471,9 +471,9 @@ _HATCH_STEP = 20
 def _hatchSegments(points, height: int, box) -> numpy.ndarray:
     """Return the vertices of the hatch segments inside a polygon of pixels.
 
-    The segments lie on the lines where X + Y equals height modulo 20, inside
-    the polygon by the even-odd rule, clipped to the box (left, top, right,
-    bottom).
+    The segments lie on the lines where X + Y equals height modulo _HATCH_STEP,
+    inside the polygon by the even-odd rule, clipped to the box (left, top,
+    right, bottom).
     """
     left, top, right, bottom = box
     points = numpy.asarray(points, dtype=numpy.float64)
