@@ -46,7 +46,6 @@ import wgpu
 from pygfx.renderers.wgpu import register_wgpu_render_function
 from pygfx.renderers.wgpu.engine.blender import Blender
 from pygfx.renderers.wgpu.shaders.lineshader import LineShader
-from pygfx.renderers.wgpu.shaders.meshshader import MeshShader
 from wgpu.backends.wgpu_native.extras import set_instance_extras
 
 from .. import items
@@ -171,23 +170,6 @@ def _lineMaterial(color, dashOffset: float, dashPattern: tuple, **kwargs):
         dash_offset=dashOffset - 0.5,
         **kwargs,
     )
-
-
-class _SRGBVertexMeshMaterial(gfx.MeshBasicMaterial):
-    """Mesh material with vertex colors in sRGB, as those of lines and points"""
-
-
-@register_wgpu_render_function(gfx.Mesh, _SRGBVertexMeshMaterial)
-class _SRGBVertexMeshShader(MeshShader):
-    def get_code(self):
-        return (
-            super()
-            .get_code()
-            .replace(
-                "diffuse_color = varyings.color;",
-                "diffuse_color = vec4<f32>(srgb2physical(varyings.color.rgb), varyings.color.a);",
-            )
-        )
 
 
 class _SRGBBlender(Blender):
@@ -929,8 +911,13 @@ class _PygfxTrianglesItem:
 
         if not isinstance(color, str) and numpy.ndim(color) == 2:
             color = _vertexColorsToFloatRGBA(color, alpha)
+            # pygfx takes mesh vertex colors as physical, not sRGB
+            rgb = color[:, :3]
+            color[:, :3] = numpy.where(
+                rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4
+            )
             geom = gfx.Geometry(positions=positions, indices=triangles, colors=color)
-            mat = _material(_SRGBVertexMeshMaterial, color_mode="vertex", side="both")
+            mat = _material(gfx.MeshBasicMaterial, color_mode="vertex", side="both")
         else:
             rgba = colors.rgba(color)
             geom = gfx.Geometry(positions=positions, indices=triangles)
