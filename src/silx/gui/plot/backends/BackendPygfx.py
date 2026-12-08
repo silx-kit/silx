@@ -208,8 +208,11 @@ class _SRGBBlender(Blender):
         kwargs = super().get_shader_kwargs(material_pick_write, alpha_config)
         if kwargs["alpha_method"] != "blended":
             raise RuntimeError(f"Unsupported alpha method: {kwargs['alpha_method']}")
+        code = kwargs["fragment_output_code"]
+        if "struct FragmentOutput {" not in code:
+            raise RuntimeError("Unsupported fragment output code")
         kwargs["fragment_output_code"] = (
-            kwargs["fragment_output_code"].replace(
+            code.replace(
                 "struct FragmentOutput {",
                 "struct FragmentOutput {\n// virtualfield stub: bool = false;",
             )
