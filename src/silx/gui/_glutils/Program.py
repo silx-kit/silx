@@ -55,8 +55,7 @@ class Program:
         array attached to it in order for the rendering to occur....
     """
 
-    # Per OpenGL context, 1 + the highest attribute location of its compiled programs
-    _attributeLocationCounts = weakref.WeakKeyDictionary()
+    _lastProgramAttributeLocations = weakref.WeakKeyDictionary()
 
     def __init__(self, vertexShader, fragmentShader, attrib0="position"):
         self._vertexShader = vertexShader
@@ -153,11 +152,6 @@ class Program:
             self._programs[glcontext] = self._compileGL(
                 self._vertexShader, self._fragmentShader, self._attrib0
             )
-            counts = Program._attributeLocationCounts
-            counts[glcontext] = max(
-                counts.get(glcontext, 0),
-                max(self.attributes.values(), default=-1) + 1,
-            )
 
         if _logger.getEffectiveLevel() <= logging.DEBUG:
             gl.glValidateProgram(self.program)
@@ -168,8 +162,10 @@ class Program:
 
         gl.glUseProgram(self.program)
 
-        for location in range(Program._attributeLocationCounts[glcontext]):
+        # Ensure all previously enabled attributes are disabled
+        for location in self._lastProgramAttributeLocations.get(glcontext, set()):
             gl.glDisableVertexAttribArray(location)
+        self._lastProgramAttributeLocations[glcontext] = set(self.attributes.values())
 
     def setUniformMatrix(self, name, value, transpose=True, safe=False):
         """Wrap glUniformMatrix[2|3|4]fv
