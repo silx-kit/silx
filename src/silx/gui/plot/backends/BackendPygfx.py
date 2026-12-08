@@ -272,93 +272,50 @@ def _gapDashOffsetPattern(offset: float, pattern: tuple) -> tuple[float, tuple]:
     return (offset - pattern[0]) % sum(pattern), pattern[1:] + pattern[:1]
 
 
-# WGSL setting the alpha of each symbol from q, the pixel center offset to
-# the symbol center with y downward, and size, both in device pixels.
-_SYMBOL_ALPHAS = {
-    "d": "alpha = clamp(0.5 * size - abs(q.x) - abs(q.y), 0.0, 1.0);",
-    "o": "alpha = clamp(0.5 * size - length(q), 0.0, 1.0);",
-    "s": "alpha = 1.0;",
-    "+": "alpha = 1.0 - smoothstep(0.5, 1.5, min(abs(q.x), abs(q.y)));",
-    "x": """
-        let pos = floor(q + 0.5 * size) + 0.5;
-        let d = abs(vec2<f32>(pos.x - pos.y, pos.x + pos.y - size));
-        alpha = 1.0 - smoothstep(0.5, 1.5, min(d.x, d.y));
-    """,
-    "*": """
-        let pos = floor(q + 0.5 * size) + 0.5;
-        let d = abs(vec2<f32>(pos.x - pos.y, pos.x + pos.y - size));
-        if (min(abs(q.x), abs(q.y)) < 0.5) {
-            alpha = 1.0;
-        } else if (min(d.x, d.y) <= 0.5) {
-            alpha = clamp(0.5 * size - length(q), 0.0, 1.0);
-        }
-    """,
-    "_": "alpha = 1.0 - smoothstep(0.5, 1.5, abs(q.y));",
-    "|": "alpha = 1.0 - smoothstep(0.5, 1.5, abs(q.x));",
-    "♥": """
-        var c = 1.5 * q / size;
-        c.y += 0.25;
-        let h = abs(atan2(c.x, -c.y) / 3.141593);
-        let d = (13.0 * h - 22.0 * h * h + 10.0 * h * h * h) / (6.0 - 5.0 * h);
-        alpha = 1.0 - smoothstep(0.001, 0.1, clamp(length(c) - d, 0.0, 1.0));
-    """,
-    "tickleft": "if (q.x <= 0.5) { alpha = 1.0 - smoothstep(0.5, 1.5, abs(q.y)); }",
-    "tickright": "if (q.x >= -0.5) { alpha = 1.0 - smoothstep(0.5, 1.5, abs(q.y)); }",
-    "tickup": "if (q.y <= 0.5) { alpha = 1.0 - smoothstep(0.5, 1.5, abs(q.x)); }",
-    "tickdown": "if (q.y >= -0.5) { alpha = 1.0 - smoothstep(0.5, 1.5, abs(q.x)); }",
-    "caretleft": """
-        let d = abs(q.x) - abs(q.y);
-        if (d >= -0.1 && q.x > 0.5) { alpha = smoothstep(-0.1, 0.1, d); }
-    """,
-    "caretright": """
-        let d = abs(q.x) - abs(q.y);
-        if (d >= -0.1 && q.x < 0.5) { alpha = smoothstep(-0.1, 0.1, d); }
-    """,
-    "caretup": """
-        let d = abs(q.y) - abs(q.x);
-        if (d >= -0.1 && q.y > 0.5) { alpha = smoothstep(-0.1, 0.1, d); }
-    """,
-    "caretdown": """
-        let d = abs(q.y) - abs(q.x);
-        if (d >= -0.1 && q.y < 0.5) { alpha = smoothstep(-0.1, 0.1, d); }
-    """,
+# silx symbol -> pygfx marker and its counterclockwise rotation in radians.
+# Tick markers are lines drawn by their edge.
+_SYMBOL_MARKERS = {
+    "o": ("circle", 0.0),
+    ".": ("circle", 0.0),
+    ",": ("square", 0.0),
+    "d": ("diamond", 0.0),
+    "s": ("square", 0.0),
+    "+": ("plus", 0.0),
+    "x": ("cross", 0.0),
+    "*": ("asterisk6", 0.0),
+    "♥": ("heart", 0.0),
+    "|": ("tick", 0.0),
+    "_": ("tick", 0.5 * math.pi),
+    "tickleft": ("tick_left", 0.5 * math.pi),
+    "tickright": ("tick_right", 0.5 * math.pi),
+    "tickup": ("tick_left", 0.0),
+    "tickdown": ("tick_right", 0.0),
+    "caretleft": ("triangle_left", 0.0),
+    "caretright": ("triangle_right", 0.0),
+    "caretup": ("triangle_up", 0.0),
+    "caretdown": ("triangle_down", 0.0),
 }
-_SYMBOL_ALPHAS["."] = _SYMBOL_ALPHAS["o"]
-_SYMBOL_ALPHAS[","] = _SYMBOL_ALPHAS["s"]
-
-# Symbols whose size in pixels is rounded to an odd number
-_ODD_SIZE_SYMBOLS = {"+", "_", "|", "tickleft", "tickright", "tickup", "tickdown"}
 
 
 def _symbolMaterial(symbol, color, colorMode) -> gfx.PointsMarkerMaterial | None:
     """Material drawing symbol, None for no symbol.
 
     Its size is left to BackendPygfx._symbolSize at draw time.
-    Only fragments of the point are drawn: those centered in
-    [-size/2, size/2) along x and y upward.
     """
-    alpha = _SYMBOL_ALPHAS.get(symbol)
-    if alpha is None:
+    marker = _SYMBOL_MARKERS.get(symbol)
+    if marker is None:
         return None
-    sdf = f"""
-        let r = coord + 0.001;
-        if (min(r.x, r.y) < -0.5 * size || max(r.x, r.y) >= 0.5 * size) {{
-            return 1.0;
-        }}
-        let q = vec2<f32>(coord.x, -coord.y);
-        var alpha = 0.0;
-        {alpha}
-        return 0.5 - alpha * alpha;
-    """
+    shape, rotation = marker
     return _material(
         gfx.PointsMarkerMaterial,
         aa=True,
-        marker="custom",
-        custom_sdf=sdf,
+        marker=shape,
+        rotation=rotation,
         color=color,
         color_mode=colorMode,
-        edge_width=0.0,
-        edge_color=(0, 0, 0, 0),
+        edge_width=1.0 if shape.startswith("tick") else 0.0,
+        edge_color=color,
+        edge_color_mode=colorMode,
     )
 
 
@@ -750,7 +707,7 @@ class _PygfxCurveItem:
 
             pointKwargs = {}
             if perVertexColor:
-                pointKwargs["colors"] = vertexColors
+                pointKwargs["colors"] = pointKwargs["edge_colors"] = vertexColors
 
             geom = gfx.Geometry(positions=positions, **pointKwargs)
             self.pointMaterials.append((mat, symbol, symbolsize))
@@ -1528,8 +1485,6 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
         elif symbol == ".":
             size = math.ceil(0.5 * size) + 1.0
         size = size / 72.0 * self._plotFrame.dotsPerInch
-        if symbol in _ODD_SIZE_SYMBOLS:
-            size = size // 2 * 2 + 1.0
         return size / self._plotFrame.devicePixelRatio
 
     def _lineWidth(self, width: float) -> float:

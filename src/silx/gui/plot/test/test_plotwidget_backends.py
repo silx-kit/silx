@@ -337,10 +337,6 @@ def testPointMarkerLabelPosition(plotWidget, inverted):
         ("tickright", (False, True, False, False)),
         ("tickup", (False, False, True, False)),
         ("tickdown", (False, False, False, True)),
-        ("caretleft", (False, True, True, True)),
-        ("caretright", (True, False, True, True)),
-        ("caretup", (True, True, False, True)),
-        ("caretdown", (True, True, True, False)),
         ("♥", (True, True, True, True)),
         ("", None),
     ],
@@ -369,6 +365,30 @@ def testSymbolShape(plotWidget, kind, symbol, reaches):
 
 
 @_BACKENDS
+@pytest.mark.parametrize(
+    "symbol,tip",
+    [
+        ("caretleft", "left"),
+        ("caretright", "right"),
+        ("caretup", "top"),
+        ("caretdown", "bottom"),
+    ],
+)
+def testCaretDirection(plotWidget, symbol, tip):
+    """A caret narrows toward the side it points to"""
+    plotWidget.setLimits(0, 100, 0, 100)
+    plotWidget.addMarker(50, 50, color="red", symbol=symbol).setSymbolSize(20)
+    image, _ = renderPlot(plotWidget)
+
+    ink = (image[..., 0] > 128) & (image[..., 1] < 128)
+    profile = ink.sum(axis=0 if tip in ("left", "right") else 1)
+    profile = profile[profile > 0]
+    if tip in ("right", "bottom"):
+        profile = profile[::-1]
+    assert profile[0] < profile[-1]
+
+
+@_BACKENDS
 @pytest.mark.parametrize("kind", ["curve", "marker"])
 @pytest.mark.parametrize("symbol,points", [("s", 20), ("o", 20), (".", 11)])
 def testSymbolSize(plotWidget, monkeypatch, kind, symbol, points):
@@ -390,24 +410,6 @@ def testSymbolSize(plotWidget, monkeypatch, kind, symbol, points):
     columns = numpy.nonzero(image[..., 0].astype(int) - image[..., 1] > 10)[1]
     width = columns.max() - columns.min() + 1
     assert abs(width - points * 2 * ratio) <= 1
-
-
-@_BACKENDS
-def testSymbolEdges(plotWidget, monkeypatch):
-    """Symbols leave out pixels centered on their right and top edges"""
-    widget = plotWidget.getWidgetHandle()
-    monkeypatch.setattr(
-        widget, "getDotsPerInch", lambda: 144.0 * widget.devicePixelRatioF()
-    )
-    plotWidget.setLimits(0, 100, 0, 100)
-    plotWidget.addMarker(50, 50, color="red", symbol="+").setSymbolSize(20)
-    image, ratio = renderPlot(plotWidget)
-
-    size = 40 * ratio // 2 * 2 + 1
-    x, y = imagePixels(plotWidget.dataToPixel(50, 50), ratio)
-    rows, columns = numpy.nonzero(image[..., 0].astype(int) - image[..., 1] > 10)
-    assert (columns.min(), columns.max()) == (x - size // 2 - 1, x + size // 2 - 1)
-    assert (rows.min(), rows.max()) == (y - size // 2, y + size // 2)
 
 
 @_BACKENDS
