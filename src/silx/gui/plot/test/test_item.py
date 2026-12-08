@@ -34,6 +34,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy
 import pytest
 
+from silx.gui.utils.image import convertQImageToArray
 from silx.gui.utils.testutils import SignalListener
 from silx.gui.plot.items.roi import RegionOfInterest
 from silx.gui.plot.items import ItemChangedType
@@ -488,6 +489,20 @@ def testPlotWidgetAddScatter(plotWidget):
     assert numpy.array_equal(scatter.getValueData(copy=False), (0, 1))
     assert scatter.getName() == "test"
     assert scatter.getSymbol() == "s"
+
+
+@pytest.mark.parametrize("plotWidget", ("mpl", "gl"), indirect=True)
+def testScatterErrorBarsWithNonFinitePoint(qapp, plotWidget):
+    """A scatter draws the error bars of its finite points"""
+    plotWidget.addScatter(
+        (1, numpy.nan, 3), (1, 2, 3), (1, 2, 3), xerror=(0.1, 0.2, 0.4)
+    )
+    plotWidget.setLimits(0, 4, 0, 4)
+    qapp.processEvents()
+    image = convertQImageToArray(plotWidget.grab().toImage())
+    ratio = image.shape[0] / plotWidget.getWidgetHandle().height()
+    x, y = plotWidget.dataToPixel(3.3, 3)
+    assert image[round(y * ratio), round(x * ratio), :3].min() < 128
 
 
 def testPlotWidgetAddHistogram(plotWidget):
