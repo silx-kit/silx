@@ -1429,7 +1429,7 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
         symbol, and its text label or None, taken with take"""
         xCoord = item["x"]
         yCoord = item["y"]
-        yAxis = item.get("yaxis", "left")
+        yAxis = item["yaxis"]
         text = item["text"]
         pixelOffset = 3
 
