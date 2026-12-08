@@ -183,11 +183,9 @@ def testImagePixelExact(plotWidget):
     plotWidget.setLimits(0, width, 0, height)
 
     image, ratio = renderPlot(plotWidget)
-    step = round(ratio)  # Image pixels per widget pixel
-    area = image[
-        (top + 1) * step : (top + height - 1) * step : step,
-        (left + 1) * step : (left + width - 1) * step : step,
-    ]
+    x0, y0 = imagePixels((left + 1, top + 1), ratio)
+    x1, y1 = imagePixels((left + width - 1, top + height - 1), ratio)
+    area = image[y0:y1, x0:x1]
     assert numpy.all((area == 0) | (area == 255))
 
 
