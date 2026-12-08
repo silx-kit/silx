@@ -1159,8 +1159,9 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
         if not text.strip():
             return None
         padding = max(0, int(padding * self.getDevicePixelRatio()))
-        content = self._plotFrame.dotsPerInch, color, align, valign, rotate
-        content += bgcolor, padding
+        content = (
+            self._plotFrame.dotsPerInch, color, align, valign, rotate, bgcolor, padding
+        )
         group = take(
             ("text", text, font.key(), *content), _textGroup, text, font, *content
         )
