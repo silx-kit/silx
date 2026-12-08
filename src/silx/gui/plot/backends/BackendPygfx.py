@@ -1083,7 +1083,6 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
 
         self._defaultFont = None
 
-        self._backgroundColor = (1.0, 1.0, 1.0, 1.0)
         self._dataBackgroundColor = (1.0, 1.0, 1.0, 1.0)
 
         self._keepDataAspectRatio = False
@@ -1144,7 +1143,6 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
         self._frameScene = gfx.Scene()
         self._frameScene.add(self._screenFrameGroup)
         self._screenCamera = gfx.OrthographicCamera(maintain_aspect=False)
-        self._cachedBgColor = (1.0, 1.0, 1.0, 1.0)
         self._frameSceneObjects = _SceneObjects()
         self._crosshairSceneObjects = _SceneObjects()
         self._symbolSceneObjects = _SceneObjects()
@@ -1303,14 +1301,6 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
 
     def _updateFrame(self):
         """Update axes, ticks, grid, labels in screen space."""
-        # Update background color only when changed
-        bgColor = self._backgroundColor
-        if self._cachedBgColor != bgColor:
-            self._screenBg.material = _material(
-                gfx.BackgroundMaterial, gfx.Color(*bgColor)
-            )
-            self._cachedBgColor = bgColor
-
         if not self._plotFrame.isDirty:
             return  # Frame unchanged, keep cached objects
 
@@ -2421,7 +2411,7 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
         self._plotFrame.gridColor = gridColor
 
     def setBackgroundColors(self, backgroundColor, dataBackgroundColor):
-        self._backgroundColor = backgroundColor
+        self._screenBg.material.set_colors(backgroundColor)
         self._dataBackgroundColor = dataBackgroundColor
 
         if dataBackgroundColor is None:
