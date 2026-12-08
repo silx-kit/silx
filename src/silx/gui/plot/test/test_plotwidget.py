@@ -29,7 +29,6 @@ __date__ = "03/01/2019"
 
 
 import gc
-import io
 import unittest
 import numpy
 import pytest
@@ -2171,9 +2170,7 @@ class TestPlotMarkerLog_Pygfx(TestPlotMarkerLog):
 
 def _renderPlot(plot: PlotWidget) -> tuple[numpy.ndarray, float]:
     """Draw the plot now and return its RGB image and device pixel ratio"""
-    buffer = io.BytesIO()
-    plot.saveGraph(buffer, fileFormat="png")
-    image = convertQImageToArray(qt.QImage.fromData(buffer.getvalue(), "png"))
+    image = convertQImageToArray(plot.grab().toImage())
     return image[..., :3], image.shape[0] / plot.getWidgetHandle().height()
 
 
