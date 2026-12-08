@@ -57,7 +57,6 @@ from ... import colors
 from ... import qt
 from ...qt.inspect import isValid
 from ..._geometry import segmentTrianglesIntersection
-from ...utils.image import convertArrayToQImage
 from ...utils.matplotlib import rasterMathText
 from ._PlotFrameCore import PlotFrame2DCore
 from ._PlotImageFile import saveImageToFile
@@ -1175,6 +1174,7 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
         # pygfx rendering objects
         _restrictWgpuToPrimaryBackends()  # Must be done before creating the renderer
         self._renderer = _createRenderer(self)
+        self._offscreenRenderer = None
 
         window = self.windowHandle()
         if window is None:
@@ -1303,7 +1303,9 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
     # Drawing ###############################################################
 
     def _draw(self):
-        self._render(self._renderer)
+        # Without the screen present, paintEvent paints the plot
+        if self.testAttribute(qt.Qt.WA_PaintOnScreen):
+            self._render(self._renderer)
 
     def _render(self, renderer: gfx.WgpuRenderer):
         plot = self._plotRef()
@@ -2273,14 +2275,22 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
                 pass
         super().paintEvent(event)
 
-        # Qt asks for the paint engine to paint on screen, not to render the
-        # widget into a pixmap (grab, render), which misses the canvas
+        # With the screen present, Qt asks for the paint engine to paint on
+        # screen, where the canvas draws, not to render the widget into a
+        # pixmap (grab, render)
         onScreen, self._paintEngineRequested = self._paintEngineRequested, False
-        if onScreen or not self.testAttribute(qt.Qt.WA_PaintOnScreen):
+        if onScreen:
             return
         painter = qt.QPainter()
         if painter.begin(self):
-            image = convertArrayToQImage(self._renderOffscreen())
+            rgba = self._renderOffscreen()
+            image = qt.QImage(
+                rgba.data,
+                rgba.shape[1],
+                rgba.shape[0],
+                rgba.strides[0],
+                qt.QImage.Format_RGBA8888,
+            )
             painter.drawImage(self.rect(), image)
             painter.end()
 
@@ -2298,10 +2308,16 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
 
     def _renderOffscreen(self) -> numpy.ndarray:
         """Render the plot offscreen to a RGBA image"""
-        target = gfx.Texture(
-            dim=2, size=(self.width(), self.height(), 1), format="rgba8unorm"
-        )
-        renderer = _createRenderer(target, pixelScale=self.getDevicePixelRatio())
+        size = self.width(), self.height(), 1
+        pixelScale = self.getDevicePixelRatio()
+        renderer = self._offscreenRenderer
+        if renderer is None or (renderer.target.size, renderer.pixel_scale) != (
+            size,
+            pixelScale,
+        ):
+            target = gfx.Texture(dim=2, size=size, format="rgba8unorm")
+            renderer = _createRenderer(target, pixelScale=pixelScale)
+            self._offscreenRenderer = renderer
         self._render(renderer)
         return renderer.snapshot()
 

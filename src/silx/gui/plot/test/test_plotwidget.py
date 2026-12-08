@@ -2226,8 +2226,12 @@ def testPygfxPointMarkerOrder(qWidgetFactory, first, second, expected):
 
 
 @pytest.mark.usefixtures("use_pygfx")
-def testPygfxGrab(qWidgetFactory):
+@pytest.mark.parametrize("presentMethod", ["screen", "bitmap"])
+def testPygfxGrab(qWidgetFactory, monkeypatch, presentMethod):
     """Grabbing the widget gets the rendered plot"""
+    from silx.gui.plot.backends.BackendPygfx import BackendPygfx
+
+    monkeypatch.setattr(BackendPygfx, "PRESENT_METHOD", presentMethod)
     plot = qWidgetFactory(PlotWidget, backend="pygfx")
     plot.addImage(_rgbImage(_RED))
     plot.setLimits(0, 10, 0, 10)
