@@ -60,7 +60,7 @@ from ..._geometry import segmentTrianglesIntersection
 from ...utils.matplotlib import rasterMathText
 from ._PlotFrameCore import PlotFrame2DCore
 from ._PlotImageFile import saveImageToFile
-from .utils import findDimToKeep, ensureAspectRatio, pickCurveIndices
+from ._utils import findDimToKeep, ensureAspectRatio, pickCurveIndices
 from silx.gui.colors import RGBAColorType
 
 _logger = logging.getLogger(__name__)

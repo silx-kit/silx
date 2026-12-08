@@ -41,7 +41,7 @@ from silx.math.combo import min_max
 from ...._glutils import gl
 from ...._glutils import Program, vertexBuffer, VertexBufferAttrib
 from ..._utils import axis_scale
-from ..utils import pickCurveIndices
+from .._utils import pickCurveIndices
 from .GLSupport import buildFillMaskIndices, mat4Identity, mat4Translate
 from .GLPlotImage import GLPlotItem
 
