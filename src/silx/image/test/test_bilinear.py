@@ -27,6 +27,7 @@ __date__ = "25/11/2020"
 
 import unittest
 import numpy
+import pytest
 import logging
 
 from ..bilinear import BilinearImage
@@ -193,3 +194,13 @@ class TestBilinear(unittest.TestCase):
         self.assertLess(
             abs(res_ver - expected_profile).max(), 1e-5, "correct vertical profile"
         )
+
+
+@pytest.mark.usefixtures("use_large_memory")
+def test_local_maxi_more_than_2_31_pixels():
+    """Test local_maxi on a maximum at a flat index above 2**31"""
+    data = numpy.zeros((2**16 + 2, 2**15), dtype=numpy.float32)
+    data[2**16, 100] = 1  # Flat index: 2**31 + 100
+    bilinear = BilinearImage(data)
+
+    assert bilinear.local_maxi((2**16, 101)) == (2**16, 100)

@@ -144,9 +144,9 @@ def interp3d(
         raise ValueError("Unsupported input dtype")
 
     cdef:
-        int npoints = xi.shape[0]
+        Py_ssize_t npoints = xi.shape[0]
         _floating[:] result = numpy.empty((npoints,), dtype=dtype)
-        int index
+        Py_ssize_t index
         double c_fill_value = fill_value
 
     if method == 'linear':
