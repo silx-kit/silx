@@ -917,16 +917,20 @@ def testOnePointAsymmetricErrorBar(plotWidget):
 @pytest.mark.parametrize("plotWidget", ["mpl", "gl", "pygfx"], indirect=True)
 @pytest.mark.parametrize("axis", ["x", "y"])
 @pytest.mark.parametrize("scale", ["linear", "log"])
-def testErrorBarColumn(qapp, plotWidget, axis, scale):
+@pytest.mark.parametrize(
+    "positions, errors",
+    [((0.25, 0.5, 0.75), ((1.0,), (2.0,), (4.0,))), ((0.5,), ((2.0,),))],
+)
+def testErrorBarColumn(qapp, plotWidget, axis, scale, positions, errors):
     """An Nx1 error holds the error of each point"""
 
     def point(value, position):
         return (value, position) if axis == "x" else (position, value)
 
-    positions, errors = (0.25, 0.5, 0.75), numpy.array(((1.0,), (2.0,), (4.0,)))
+    errors = numpy.array(errors)
     getattr(plotWidget, f"get{axis.upper()}Axis")().setScale(scale)
     plotWidget.addCurve(
-        *point((10, 10, 10), positions),
+        *point((10,) * len(positions), positions),
         **{f"{axis}error": errors},
         color="black",
         linestyle=" ",

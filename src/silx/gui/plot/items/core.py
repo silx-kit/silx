@@ -1553,12 +1553,7 @@ class PointsBase(DataItem, SymbolSingleSizeMixIn, AlphaMixIn):
         length: int,
     ) -> numpy.ndarray | numbers.Number | None:
         """Returns an Nx1 error as an N array, and any other error unchanged"""
-        if (
-            isinstance(error, numpy.ndarray)
-            and error.ndim == 2
-            and error.shape[1] == 1
-            and length != 1
-        ):
+        if isinstance(error, numpy.ndarray) and error.shape == (length, 1):
             return numpy.ravel(error)
         return error
 
