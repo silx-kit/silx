@@ -30,4 +30,6 @@ runs:
       if: runner.os == 'Windows'
       shell: bash
       run: |
-        C:\\msys64\\usr\\bin\\wget.exe -nv -O $(python -c 'import sys, os.path; print(os.path.dirname(sys.executable))')\\opengl32.dll http://www.silx.org/pub/silx/continuous_integration/opengl32_mingw-mesa-x86_64.dll
+        curl -sSfL -o "$RUNNER_TEMP/mesa.7z" https://github.com/pal1000/mesa-dist-win/releases/download/26.3.1/mesa3d-26.3.1-release-mingw.7z
+        7z e -y -o"$(python -c 'import sys, os.path; print(os.path.dirname(sys.executable))')" "$RUNNER_TEMP/mesa.7z" x64/opengl32.dll x64/libgallium_wgl.dll
+        echo "GALLIUM_DRIVER=llvmpipe" >> "$GITHUB_ENV"
