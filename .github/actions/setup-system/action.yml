@@ -31,5 +31,6 @@ runs:
       shell: bash
       run: |
         curl -sSfL -o "$RUNNER_TEMP/mesa.7z" https://github.com/pal1000/mesa-dist-win/releases/download/26.3.1/mesa3d-26.3.1-release-mingw.7z
+        echo "c7d8c39f43a248a06debb5523d39facb58d0e029e0334ed49bfd23273e4809cf  $RUNNER_TEMP/mesa.7z" | sha256sum -c
         7z e -y -o"$(python -c 'import sys, os.path; print(os.path.dirname(sys.executable))')" "$RUNNER_TEMP/mesa.7z" x64/opengl32.dll x64/libgallium_wgl.dll
         echo "GALLIUM_DRIVER=llvmpipe" >> "$GITHUB_ENV"
