@@ -1060,7 +1060,6 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
 
         self._defaultFont = None
 
-
         self._keepDataAspectRatio = False
         self._crosshairCursor = None
         self._mousePosInPixels = None
@@ -1160,7 +1159,13 @@ class BackendPygfx(BackendBase.BackendBase, QRenderWidget):
             return None
         padding = max(0, int(padding * self.getDevicePixelRatio()))
         content = (
-            self._plotFrame.dotsPerInch, color, align, valign, rotate, bgcolor, padding
+            self._plotFrame.dotsPerInch,
+            color,
+            align,
+            valign,
+            rotate,
+            bgcolor,
+            padding,
         )
         group = take(
             ("text", text, font.key(), *content), _textGroup, text, font, *content
