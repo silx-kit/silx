@@ -93,7 +93,11 @@ RED, BLUE = (255, 0, 0), (0, 0, 255)
 
 def renderPlot(plot: PlotWidget) -> tuple[numpy.ndarray, float]:
     """Draw the plot now and return its RGB image and device pixel ratio"""
-    image = convertQImageToArray(plot.grab().toImage())
+    ratio = plot.devicePixelRatioF()
+    image = qt.QImage((qt.QSizeF(plot.size()) * ratio).toSize(), qt.QImage.Format_RGB32)
+    image.setDevicePixelRatio(ratio)
+    plot.render(image)
+    image = convertQImageToArray(image)
     return image[..., :3], image.shape[0] / plot.getWidgetHandle().height()
 
 
