@@ -42,6 +42,13 @@ from .utils import BLUE, RED, imagePixels, renderPlot, rgbImage
 _BACKENDS = pytest.mark.parametrize("plotWidget", ("gl", "pygfx"), indirect=True)
 
 
+@pytest.fixture
+def plotWidget(plotWidget):
+    """The plot widget at 640x480, whatever the size of the screen"""
+    plotWidget.resize(640, 480)
+    return plotWidget
+
+
 @_BACKENDS
 @pytest.mark.parametrize(
     "zFirst,zSecond,expected",
