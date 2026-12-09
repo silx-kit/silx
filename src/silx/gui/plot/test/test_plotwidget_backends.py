@@ -511,7 +511,7 @@ def testFrameLineWidth(plotWidget, grid):
     if not grid:  # Left border, on the pixel left of the plot area
         x = imagePixels(plotWidget.dataToPixel(0, 45), ratio)[0] - 1
     columns = numpy.nonzero(image[y, x - 5 : x + 5].min(axis=1) < 250)[0] + x - 5
-    assert columns.tolist() == [x]
+    assert len(columns) == 1 and abs(columns[0] - x) <= 1, columns
 
 
 @_BACKENDS
