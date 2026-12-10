@@ -209,7 +209,7 @@ class CameraExtrinsic(transform.Transform):
         center = numpy.asarray(center, dtype=numpy.float32)
         matrix = numpy.dot(transform.mat4Translate(*center), rotmatrix)
         matrix = numpy.dot(matrix, transform.mat4Translate(*(-center)))
-        position = numpy.append(self.position, 1.0)
+        position = numpy.append(self.position, numpy.float32(1.0))
         self.position = numpy.dot(matrix, position)[:3]
 
     _RESET_CAMERA_ORIENTATIONS = {
