@@ -370,7 +370,9 @@ class _NormalizationMixIn:
         :param data: The data to process
         :returns: (vmin, vmax)
         """
-        data = data[self.is_valid(data)]
+        valid = self.is_valid(data)
+        if not numpy.all(valid):
+            data = data[valid]
         if data.dtype.kind == "f":  # Strip +/-inf
             data = data[numpy.isfinite(data)]
         if data.size == 0:
