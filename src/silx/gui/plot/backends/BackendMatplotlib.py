@@ -34,7 +34,7 @@ import datetime as dt
 import numbers
 import numpy
 
-from ._utils import Range, ensureAspectRatio, findDimToKeep
+from .utils import Range, ensureAspectRatio, findDimToKeep
 from ... import qt
 
 # First of all init matplotlib and set its backend

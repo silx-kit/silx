@@ -45,7 +45,7 @@ from .._utils import axis_scale
 from . import glutils
 from ._PlotImageFile import saveImageToFile
 from silx.gui.colors import RGBAColorType
-from ._utils import findDimToKeep, ensureAspectRatio
+from .utils import findDimToKeep, ensureAspectRatio
 
 _logger = logging.getLogger(__name__)
 
