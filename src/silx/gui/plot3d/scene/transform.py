@@ -416,7 +416,7 @@ class Transform(event.Notifier):
         assert len(vector) in (3, 4)
         vector = numpy.asarray(vector, dtype=numpy.float32)
         if len(vector) == 3:
-            vector = numpy.append(vector, w)
+            vector = numpy.append(vector, numpy.float32(w))
         return vector
 
     def transformPoint(
