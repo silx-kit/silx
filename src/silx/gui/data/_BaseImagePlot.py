@@ -10,6 +10,7 @@ from ..plot import Plot2D
 from ..plot.items import ImageBase
 from ..plot.MaskToolsWidget import MaskToolsWidget
 from ..utils import blockSignals
+from ._ColormapScaleFromCursorShortcut import ColormapScaleFromCursorShortcut
 from ._SignalSelector import SignalSelector
 from .NumpyAxesSelector import NumpyAxesSelector
 
@@ -36,6 +37,7 @@ class BaseImagePlot(qt.QWidget):
         maskToolWidget = self._plot.getMaskToolsDockWidget().widget()
         if isinstance(maskToolWidget, MaskToolsWidget):
             maskToolWidget.setItemMaskUpdated(True)
+        ColormapScaleFromCursorShortcut(self._plot)
 
         self._axesSelector = NumpyAxesSelector(self)
         self._axesSelector.selectionChanged.connect(self._updateImage)

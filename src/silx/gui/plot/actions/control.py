@@ -369,8 +369,21 @@ class ColormapAction(PlotAction):
             checkable=True,
             parent=parent,
         )
-        self.plot.sigActiveImageChanged.connect(self._updateColormap)
-        self.plot.sigActiveScatterChanged.connect(self._updateColormap)
+        self.plot.sigActiveImageChanged.connect(self._activeItemChanged)
+        self.plot.sigActiveScatterChanged.connect(self._activeItemChanged)
+
+    def _activeItemChanged(self, previous, legend):
+        if self._dialog is None:
+            return
+
+        activeItemModified = previous == legend
+        dialogFollowsThisPlot = self._dialog._getItem() in (
+            self.plot.getActiveImage(),
+            self.plot.getActiveScatter(),
+        )
+        if activeItemModified and not dialogFollowsThisPlot:
+            return
+        self._updateColormap()
 
     def setColormapDialog(self, dialog):
         """Set a specific colormap dialog instead of using the default one."""
