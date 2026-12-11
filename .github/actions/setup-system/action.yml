@@ -26,8 +26,11 @@ runs:
         echo $(pwd)/intel_opencl_icd/icd/libintelocl.so > intel_opencl_icd/vendors/intel64.icd
         echo "OCL_ICD_VENDORS=$(pwd)/intel_opencl_icd/vendors/intel64.icd" >> "$GITHUB_ENV"
 
-    # - name: Setup OpenGL
-    #   if: runner.os == 'Windows'
-    #   shell: bash
-    #   run: |
-    #     C:\\msys64\\usr\\bin\\wget.exe -nv -O $(python -c 'import sys, os.path; print(os.path.dirname(sys.executable))')\\opengl32.dll http://www.silx.org/pub/silx/continuous_integration/opengl32_mingw-mesa-x86_64.dll
+    # Use Mesa OpenGL from the mesalib conda package installed in the active environment:
+    # Copy it next to python.exe so that it takes precedence over the system opengl32.dll
+    - name: Setup OpenGL
+      if: runner.os == 'Windows'
+      shell: bash -el {0}
+      run: |
+        PYTHON_DIR="$(python -c 'import sys, os.path; print(os.path.dirname(sys.executable))')"
+        cp "${CONDA_PREFIX}/Library/bin/opengl32.dll" "${CONDA_PREFIX}/Library/bin/libgallium_wgl.dll" "${PYTHON_DIR}/"
