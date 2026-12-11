@@ -27,10 +27,11 @@ runs:
         echo "OCL_ICD_VENDORS=$(pwd)/intel_opencl_icd/vendors/intel64.icd" >> "$GITHUB_ENV"
 
     # Use Mesa OpenGL from the mesalib conda package installed in the active environment:
-    # Copy it next to python.exe so that it takes precedence over the system opengl32.dll
+    # Qt loads the library given by QT_OPENGL_DLL
     - name: Setup OpenGL
       if: runner.os == 'Windows'
       shell: bash -el {0}
       run: |
-        PYTHON_DIR="$(python -c 'import sys, os.path; print(os.path.dirname(sys.executable))')"
-        cp "${CONDA_PREFIX}/Library/bin/opengl32.dll" "${CONDA_PREFIX}/Library/bin/libgallium_wgl.dll" "${PYTHON_DIR}/"
+        OPENGL_DLL="$(python -c 'import os.path, sys; print(os.path.join(sys.prefix, "Library", "bin", "opengl32.dll"))')"
+        ls -l "$(dirname "$(cygpath -u "$OPENGL_DLL")")"/{opengl32,libgallium_wgl}.dll
+        echo "QT_OPENGL_DLL=$OPENGL_DLL" >> "$GITHUB_ENV"

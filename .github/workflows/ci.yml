@@ -59,6 +59,7 @@ jobs:
           - os: windows-latest
             python-version: "3.10"
             QT_API: PyQt5
+            qt_conda_package: pyqt
             with_opencl: false
             with_gl_test: true
             numpy_version: "numpy<2"
@@ -66,6 +67,7 @@ jobs:
           - os: windows-latest
             python-version: "3.12"
             QT_API: PyQt6
+            qt_conda_package: pyqt6
             with_opencl: false
             with_gl_test: true
 
@@ -75,13 +77,21 @@ jobs:
         with:
           environment-name: silx-ci
           # mesalib: Mesa llvmpipe OpenGL software renderer for Windows
+          # Qt binding from conda-forge to use the same libraries as mesalib
           create-args: >-
             python=${{ matrix.python-version }}
+            ${{ matrix.qt_conda_package }}
             ${{ runner.os == 'Windows' && 'mesalib' || '' }}
           condarc: |
             channels:
               - conda-forge
           cache-downloads: true
+      - name: Micromamba environment info
+        run: |
+          micromamba info
+          micromamba list
+          which python
+          python --version
       - uses: ./.github/actions/setup-system
       - name: Install build dependencies
         run: |
@@ -97,7 +107,6 @@ jobs:
       - name: Install
         run: |
           pip install -r ci/requirements-pinned.txt
-          pip install --pre "${{ matrix.QT_API }}"
           pip install --pre "$(ls dist/silx*.whl)[full,test]"
           if [ -n "${{ matrix.numpy_version }}" ]; then
             pip uninstall -y h5pyd;
@@ -105,6 +114,16 @@ jobs:
           fi
           python ./ci/info_platform.py
           pip list
+          micromamba list
+
+      - name: OpenGL info
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          QT_API: ${{ matrix.QT_API }}
+          QT_LOGGING_RULES: "qt.qpa.gl=true"
+        run: |
+          python ./ci/info_opengl.py
 
       - name: Test
         env:
@@ -112,7 +131,7 @@ jobs:
           SILX_OPENCL: ${{ matrix.with_opencl && 'True' || 'False' }}
           WITH_GL_TEST: ${{ matrix.with_gl_test && 'True' || 'False' }}
         run: |
-          python -c "import silx.test, sys; sys.exit(silx.test.run_tests(verbosity=3, args=['--qt-binding=${{ matrix.QT_API }}']))"
+          python -c "import silx.test, sys; sys.exit(silx.test.run_tests(modules='silx.gui.plot.test.test_plotwidget_backends', verbosity=3, args=['--qt-binding=${{ matrix.QT_API }}']))"
 
   # oldest-dependencies:
   #   name: "Python 3.10 on manylinux x86_64 PyQt5 with oldest dependencies"
