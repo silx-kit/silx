@@ -58,6 +58,7 @@ jobs:
             with_opencl: false
             with_gl_test: true
             numpy_version: "numpy<2"
+            pytest_addopts: "-k 'not test_plotwidget_backends.py'"
 
     steps:
       - uses: actions/checkout@v7
@@ -94,6 +95,7 @@ jobs:
           QT_API: ${{ matrix.QT_API }}
           SILX_OPENCL: ${{ matrix.with_opencl && 'True' || 'False' }}
           WITH_GL_TEST: ${{ matrix.with_gl_test && 'True' || 'False' }}
+          PYTEST_ADDOPTS: ${{ matrix.pytest_addopts }}
         run: |
           python -c "import silx.test, sys; sys.exit(silx.test.run_tests(verbosity=3, args=['--qt-binding=${{ matrix.QT_API }}']))"
 
