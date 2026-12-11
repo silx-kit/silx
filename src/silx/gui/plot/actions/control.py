@@ -373,14 +373,15 @@ class ColormapAction(PlotAction):
         self.plot.sigActiveScatterChanged.connect(self._activeItemChanged)
 
     def _activeItemChanged(self, previous, legend):
-        if (
-            previous == legend
-            and self._dialog is not None
-            and self._dialog._getItem()
-            not in (self.plot.getActiveImage(), self.plot.getActiveScatter())
-        ):
-            # Update of an item not displayed by the dialog: The dialog can be
-            # shared with other plots and the colormap with their items
+        if self._dialog is None:
+            return
+
+        activeItemModified = previous == legend
+        dialogFollowsThisPlot = self._dialog._getItem() in (
+            self.plot.getActiveImage(),
+            self.plot.getActiveScatter(),
+        )
+        if activeItemModified and not dialogFollowsThisPlot:
             return
         self._updateColormap()
 
