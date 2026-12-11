@@ -13,7 +13,7 @@ from ..plot.items.core import LineStyleType
 from ..plot._utils.image import imageIndexSlices
 
 
-class ScaleToCursorAction(qt.QAction):
+class ColormapScaleFromCursorAction(qt.QAction):
     """Checkable action setting a colormap range from the data around the mouse.
 
     When checked, the action follows the mouse over the image set with
