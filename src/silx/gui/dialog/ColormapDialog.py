@@ -74,7 +74,7 @@ from ..plot import PlotWidget
 from ..plot.items.axis import Axis
 from ..plot.items import BoundingRect
 from ..plot._utils.image import imageIndexSlices
-from ._ScaleToCursorTool import ScaleToCursorTool
+from ._ScaleToCursorAction import ScaleToCursorAction
 from ._ColormapPercentileWidget import ColormapPercentilesWidget
 from silx.gui.widgets.FloatEdit import FloatEdit
 import weakref
@@ -1038,23 +1038,14 @@ class ColormapDialog(qt.QDialog):
             self._handleScaleToSelectionToggled, type=qt.Qt.QueuedConnection
         )
 
-        # Scale to the data around the mouse cursor
-        self._scaleToCursorTool = ScaleToCursorTool(self)
-        self._scaleToCursorTool.sigRangeChanged.connect(self._setColormapRange)
-
         # When checked, the colormap range follows the data around the mouse
         # cursor when it is over the image associated to the dialog.
         # This mode stays active when the dialog is hidden, so this action can
         # be added to another widget, e.g., with a keyboard shortcut.
-        action = qt.QAction(
-            _qtawesome.icon("mdi6.image-filter-center-focus"), "Cursor", self
-        )
-        action.setCheckable(True)
-        action.setEnabled(False)
-        action.setToolTip("Adjust the range to the data around the mouse cursor")
-        action.toggled.connect(self._handleScaleToCursorToggled)
-        self._scaleToCursorTool.sigStopped.connect(lambda: action.setChecked(False))
-        self._scaleToCursorAction = action
+        self._scaleToCursorAction = ScaleToCursorAction(self)
+        self._scaleToCursorAction.setEnabled(False)
+        self._scaleToCursorAction.sigRangeChanged.connect(self._setColormapRange)
+        self._scaleToCursorAction.toggled.connect(self._handleScaleToCursorToggled)
 
         self._cursorButton = qt.QPushButton(self)
         self._cursorButton.setCheckable(True)
@@ -1352,9 +1343,7 @@ class ColormapDialog(qt.QDialog):
         and :meth:`setHistogram`
         """
         old = self._getItem()
-        if old is not item:
-            self._scaleToCursorAction.setChecked(False)
-        else:
+        if old is item:
             # While event from items are not supported, we can't ignore dup items
             if item is not None:
                 array = item.getColormappedData(copy=False)
@@ -1935,13 +1924,14 @@ class ColormapDialog(qt.QDialog):
         self._syncScaleToCursorEnabled()
 
     def _syncScaleToCursorEnabled(self):
-        """Set the state of the scale to cursor action and button"""
+        """Set the image and the state of the scale to cursor action and button"""
+        item = self._getItem()
+        image = item if isinstance(item, items.ImageBase) else None
+        self._scaleToCursorAction.setItem(image)  # Unchecks it if image changed
+
         colormap = self.getColormap()
         cursorEnabled = (
-            self._item is not None
-            and isinstance(self._getItem(), items.ImageBase)
-            and colormap is not None
-            and colormap.isEditable()
+            image is not None and colormap is not None and colormap.isEditable()
         )
         if not cursorEnabled:
             self._scaleToCursorAction.setChecked(False)
@@ -1954,19 +1944,14 @@ class ColormapDialog(qt.QDialog):
 
     def _handleScaleToCursorToggled(self, checked: bool):
         """Handle toggle of the scale to cursor action"""
+        # The action can uncheck itself while handling toggled(True),
+        # so use its current state rather than the signal argument
+        checked = self._scaleToCursorAction.isChecked()
         with utils.blockSignals(self._cursorButton):
             self._cursorButton.setChecked(checked)
-
-        if not checked:
-            self._scaleToCursorTool.stop()
-            return
-
-        self._selectedAreaButton.setChecked(False)
-        item = self._getItem()
-        if not isinstance(item, items.ImageBase) or not self._scaleToCursorTool.start(
-            item
-        ):
-            self._scaleToCursorAction.setChecked(False)
+        if checked:
+            # Scale to modes are exclusive
+            self._selectedAreaButton.setChecked(False)
 
     def _handleScaleToVisibleAreaClicked(self):
         """Set colormap range from current item's visible area"""
