@@ -74,7 +74,7 @@ from ..plot import PlotWidget
 from ..plot.items.axis import Axis
 from ..plot.items import BoundingRect
 from ..plot._utils.image import imageIndexSlices
-from ._ScaleToCursorAction import ScaleToCursorAction
+from ._ColormapScaleFromCursorAction import ColormapScaleFromCursorAction
 from ._ColormapPercentileWidget import ColormapPercentilesWidget
 from silx.gui.widgets.FloatEdit import FloatEdit
 import weakref
@@ -1042,7 +1042,7 @@ class ColormapDialog(qt.QDialog):
         # cursor when it is over the image associated to the dialog.
         # This mode stays active when the dialog is hidden, so this action can
         # be added to another widget, e.g., with a keyboard shortcut.
-        self._scaleToCursorAction = ScaleToCursorAction(self)
+        self._scaleToCursorAction = ColormapScaleFromCursorAction(self)
         self._scaleToCursorAction.setEnabled(False)
         self._scaleToCursorAction.sigRangeChanged.connect(self._setColormapRange)
         self._scaleToCursorAction.toggled.connect(self._handleScaleToCursorToggled)
