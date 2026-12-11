@@ -6,18 +6,22 @@ from typing import Any
 from .. import qt
 from ..colors import cursorColorForColormap
 from ..qt import inspect as qtinspect
+from .. import _qtawesome
 from ..plot import items
 from ..plot import PlotWidget
 from ..plot.items.core import LineStyleType
 from ..plot._utils.image import imageIndexSlices
 
 
-class ScaleToCursorTool(qt.QObject):
-    """Follow the mouse over an image and compute a colormap range from it.
+class ScaleToCursorAction(qt.QAction):
+    """Checkable action setting a colormap range from the data around the mouse.
 
-    The range is computed with the colormap autoscale mode from the data in a
-    rectangular region centered on the mouse cursor.
+    When checked, the action follows the mouse over the image set with
+    :meth:`setItem` and computes a range with the colormap autoscale mode from
+    the data in a rectangular region centered on the mouse cursor.
     This region is displayed as a dashed rectangle.
+
+    The action is unchecked when the image is changed or removed from the plot.
     """
 
     MIN_SCREEN_REGION_SIZE: int = 20
@@ -35,35 +39,53 @@ class ScaleToCursorTool(qt.QObject):
     sigRangeChanged = qt.Signal(object, object)
     """Signal emitted with the new (vmin, vmax) range"""
 
-    sigStopped = qt.Signal()
-    """Signal emitted when the tool stopped because the image was removed"""
-
     def __init__(self, parent: qt.QObject | None = None):
-        super().__init__(parent)
+        super().__init__("Cursor", parent)
+        self.setIcon(_qtawesome.icon("mdi6.image-filter-center-focus", parent=self))
+        self.setCheckable(True)
+        self.setToolTip("Adjust the range to the data around the mouse cursor")
+
         self.__item: weakref.ref[items.ImageBase] | None = None
         self.__plot: weakref.ref[PlotWidget] | None = None
         self.__outline: items.Shape | None = None
+        self.toggled.connect(self.__toggled)
 
     def getItem(self) -> items.ImageBase | None:
-        """Returns the image the tool is attached to, if any."""
+        """Returns the image the action is attached to, if any."""
         return None if self.__item is None else self.__item()
 
-    def start(self, item: items.ImageBase) -> bool:
-        """Start following the mouse over the given image.
+    def setItem(self, item: items.ImageBase | None):
+        """Set the image to follow the mouse over.
 
-        :returns: True if started, False if the image is not in a plot
+        If the image changes, the action is unchecked.
         """
-        self.stop()
-        plot = item.getPlot()
+        if item is self.getItem():
+            return
+        self.setChecked(False)
+        self.__item = None if item is None else weakref.ref(item)
+
+    def __toggled(self, checked: bool):
+        if not checked:
+            self.__stop()
+        elif not self.__start():
+            self.setChecked(False)
+
+    def __start(self) -> bool:
+        """Start following the mouse over the image.
+
+        :returns: True if started, False if there is no image or it is not in a plot
+        """
+        self.__stop()
+        item = self.getItem()
+        plot = None if item is None else item.getPlot()
         if plot is None:
             return False
-        self.__item = weakref.ref(item)
         self.__plot = weakref.ref(plot)
         plot.sigPlotSignal.connect(self.__plotSignalReceived)
         plot.sigItemRemoved.connect(self.__itemRemoved)
         return True
 
-    def stop(self):
+    def __stop(self):
         """Stop following the mouse and remove the region outline."""
         plot = None if self.__plot is None else self.__plot()
         if plot is not None and qtinspect.isValid(plot):
@@ -72,13 +94,11 @@ class ScaleToCursorTool(qt.QObject):
             if self.__outline is not None and self.__outline.getPlot() is plot:
                 plot.removeItem(self.__outline)
         self.__outline = None
-        self.__item = None
         self.__plot = None
 
     def __itemRemoved(self, item: items.Item):
         if item is self.getItem():
-            self.stop()
-            self.sigStopped.emit()
+            self.setChecked(False)
 
     def __plotSignalReceived(self, event: dict[str, Any]):
         if event.get("event") != "mouseMoved":
@@ -141,7 +161,7 @@ class ScaleToCursorTool(qt.QObject):
     def __createOutline(self) -> items.Shape:
         """Create the shape displaying the region used for the range."""
         outline = items.Shape("rectangle")
-        outline.setName("__ScaleToCursorTool_outline__")
+        outline.setName("__ScaleToCursorAction_outline__")
         outline.setOverlay(True)
         outline.setFill(False)
         outline.setLineStyle(self.OUTLINE_LINE_STYLE)
