@@ -1,7 +1,5 @@
 """Compute a colormap range from the data around the mouse cursor"""
 
-from __future__ import annotations
-
 import weakref
 from typing import Any
 

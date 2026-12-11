@@ -66,7 +66,6 @@ import enum
 import logging
 
 import numpy
-import qtawesome
 
 from .. import qt
 from .. import utils
@@ -1048,15 +1047,13 @@ class ColormapDialog(qt.QDialog):
         # This mode stays active when the dialog is hidden, so this action can
         # be added to another widget, e.g., with a keyboard shortcut.
         action = qt.QAction(
-            qtawesome.icon("mdi6.image-filter-center-focus"), "Cursor", self
+            _qtawesome.icon("mdi6.image-filter-center-focus"), "Cursor", self
         )
         action.setCheckable(True)
         action.setEnabled(False)
         action.setToolTip("Adjust the range to the data around the mouse cursor")
         action.toggled.connect(self._handleScaleToCursorToggled)
-        self._scaleToCursorTool.sigStopped.connect(
-            lambda: self._scaleToCursorAction.setChecked(False)
-        )
+        self._scaleToCursorTool.sigStopped.connect(lambda: action.setChecked(False))
         self._scaleToCursorAction = action
 
         self._cursorButton = qt.QPushButton(self)
@@ -1357,7 +1354,7 @@ class ColormapDialog(qt.QDialog):
         old = self._getItem()
         if old is not item:
             self._scaleToCursorAction.setChecked(False)
-        if old is item:
+        else:
             # While event from items are not supported, we can't ignore dup items
             if item is not None:
                 array = item.getColormappedData(copy=False)
