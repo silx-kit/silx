@@ -34,6 +34,10 @@ jobs:
   build:
     name: "Python ${{ matrix.python-version }} on ${{ matrix.os }} ${{ matrix.QT_API }} ${{ matrix.numpy_version }}"
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        # Login shell to activate the micromamba environment
+        shell: bash -el {0}
     strategy:
       fail-fast: false
       matrix:
@@ -73,10 +77,17 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: mamba-org/setup-micromamba@v3
         with:
-          python-version: ${{ matrix.python-version }}
-          cache: "pip"
+          environment-name: silx-ci
+          # mesalib: Mesa llvmpipe OpenGL software renderer for Windows
+          create-args: >-
+            python=${{ matrix.python-version }}
+            ${{ runner.os == 'Windows' && 'mesalib' || '' }}
+          condarc: |
+            channels:
+              - conda-forge
+          cache-downloads: true
       - uses: ./.github/actions/setup-system
       - name: Install build dependencies
         run: |
