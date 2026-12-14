@@ -20,10 +20,16 @@ class ColormapScaleFromCursorShortcut(qt.QShortcut):
         self.activated.connect(self._activated)
 
     def _activated(self):
-        colormapAction = self.parent().getColormapAction()
+        plot = self.parent()
+        colormapAction = plot.getColormapAction()
         # The dialog is retrieved here since it can be set after the shortcut is added
         action = colormapAction.getColormapDialog().getScaleToCursorAction()
+        if action.isChecked() and action.getItem() is plot.getActiveImage():
+            action.trigger()  # Toggle off for this plot
+            return
+
+        # The dialog can be shared with other plots: target this one.
+        # This unchecks the action if it was following another plot's image.
+        colormapAction._updateColormap()
         if not action.isChecked():
-            # The dialog can be shared with other plots: target this one
-            colormapAction._updateColormap()
-        action.trigger()
+            action.trigger()
