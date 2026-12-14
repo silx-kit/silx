@@ -26,12 +26,26 @@ runs:
         echo $(pwd)/intel_opencl_icd/icd/libintelocl.so > intel_opencl_icd/vendors/intel64.icd
         echo "OCL_ICD_VENDORS=$(pwd)/intel_opencl_icd/vendors/intel64.icd" >> "$GITHUB_ENV"
 
-    # Use Mesa OpenGL from the mesalib conda package installed in the active environment:
-    # Qt loads the library given by QT_OPENGL_DLL
-    - name: Setup OpenGL
+    - name: Install Mesa
+      uses: mamba-org/setup-micromamba@v3
       if: runner.os == 'Windows'
-      shell: bash -el {0}
+      with:
+        environment-name: mesa
+        # mesalib: Mesa llvmpipe OpenGL software renderer for Windows
+        create-args: mesa-llvmpipe
+        condarc: |
+          channels:
+            - conda-forge
+        init-shell: none
+        cache-environment: true
+
+    - name: Point Qt at Mesa
+      if: runner.os == 'Windows'
+      shell: pwsh
       run: |
-        OPENGL_DLL="$(python -c 'import os.path, sys; print(os.path.join(sys.prefix, "Library", "bin", "opengl32.dll"))')"
-        ls -l "$(dirname "$(cygpath -u "$OPENGL_DLL")")"/{opengl32,libgallium_wgl}.dll
-        echo "QT_OPENGL_DLL=$OPENGL_DLL" >> "$GITHUB_ENV"
+        $bin = Join-Path $env:MAMBA_ROOT_PREFIX "envs\mesa\Library\bin"
+        foreach ($d in "opengl32.dll", "libgallium_wgl.dll", "SPIRV-Tools.dll", "zlib.dll", "zstd.dll") {
+          if (-not (Test-Path (Join-Path $bin $d))) { throw "missing $d in $bin" }
+        }
+        $bin >> $env:GITHUB_PATH
+        "QT_OPENGL_DLL=$(Join-Path $bin 'opengl32.dll')" >> $env:GITHUB_ENV

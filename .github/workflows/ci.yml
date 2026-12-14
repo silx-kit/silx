@@ -34,10 +34,6 @@ jobs:
   build:
     name: "Python ${{ matrix.python-version }} on ${{ matrix.os }} ${{ matrix.QT_API }} ${{ matrix.numpy_version }}"
     runs-on: ${{ matrix.os }}
-    defaults:
-      run:
-        # Login shell to activate the micromamba environment
-        shell: bash -el {0}
     strategy:
       fail-fast: false
       matrix:
@@ -45,7 +41,6 @@ jobs:
           - os: ubuntu-latest
             python-version: "3.12"
             QT_API: PySide6
-            qt_conda_package: pyside6
             with_opencl: true
             with_gl_test: true
             numpy_version: ""
@@ -53,7 +48,6 @@ jobs:
           - os: macos-latest
             python-version: "3.14"
             QT_API: PyQt6
-            qt_conda_package: pyqt6
             with_opencl: false
             with_gl_test: false
             numpy_version: ""
@@ -61,7 +55,6 @@ jobs:
           - os: windows-latest
             python-version: "3.10"
             QT_API: PyQt5
-            qt_conda_package: pyqt
             with_opencl: false
             with_gl_test: true
             numpy_version: "numpy<2"
@@ -69,38 +62,21 @@ jobs:
           - os: windows-latest
             python-version: "3.12"
             QT_API: PyQt6
-            qt_conda_package: pyqt6
             with_opencl: false
             with_gl_test: true
 
           - os: windows-latest
             python-version: "3.12"
             QT_API: PySide6
-            qt_conda_package: pyside6
             with_opencl: false
             with_gl_test: true
 
     steps:
       - uses: actions/checkout@v7
-      - uses: mamba-org/setup-micromamba@v3
+      - uses: actions/setup-python@v7
         with:
-          environment-name: silx-ci
-          # mesalib: Mesa llvmpipe OpenGL software renderer for Windows
-          # Qt binding from conda-forge to use the same libraries as mesalib
-          create-args: >-
-            python=${{ matrix.python-version }}
-            ${{ matrix.qt_conda_package }}
-            ${{ runner.os == 'Windows' && 'mesalib' || '' }}
-          condarc: |
-            channels:
-              - conda-forge
-          cache-downloads: true
-      - name: Micromamba environment info
-        run: |
-          micromamba info
-          micromamba list
-          which python
-          python --version
+          python-version: ${{ matrix.python-version }}
+          cache: "pip"
       - uses: ./.github/actions/setup-system
       - name: Install build dependencies
         run: |
@@ -116,6 +92,7 @@ jobs:
       - name: Install
         run: |
           pip install -r ci/requirements-pinned.txt
+          pip install --pre "${{ matrix.QT_API }}"
           pip install --pre "$(ls dist/silx*.whl)[full,test]"
           if [ -n "${{ matrix.numpy_version }}" ]; then
             pip uninstall -y h5pyd;
@@ -123,7 +100,6 @@ jobs:
           fi
           python ./ci/info_platform.py
           pip list
-          micromamba list
 
       - name: OpenGL info
         continue-on-error: true
