@@ -68,7 +68,7 @@ def run_tests(
             else:
                 module_path = imported_module.__file__
 
-            list_path.append(module_path)
+            list_path.append(os.path.realpath(module_path))
         cmd += list_path
 
     with tempfile.TemporaryDirectory(prefix="silx-") as workdir:
