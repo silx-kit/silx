@@ -45,6 +45,7 @@ jobs:
           - os: ubuntu-latest
             python-version: "3.12"
             QT_API: PySide6
+            qt_conda_package: pyside6
             with_opencl: true
             with_gl_test: true
             numpy_version: ""
@@ -52,6 +53,7 @@ jobs:
           - os: macos-latest
             python-version: "3.14"
             QT_API: PyQt6
+            qt_conda_package: pyqt6
             with_opencl: false
             with_gl_test: false
             numpy_version: ""

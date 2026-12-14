@@ -28,10 +28,10 @@ runs:
 
     # Use Mesa OpenGL from the mesalib conda package installed in the active environment:
     # Qt loads the library given by QT_OPENGL_DLL
-    # - name: Setup OpenGL
-    #   if: runner.os == 'Windows'
-    #   shell: bash -el {0}
-    #   run: |
-    #     OPENGL_DLL="$(python -c 'import os.path, sys; print(os.path.join(sys.prefix, "Library", "bin", "opengl32.dll"))')"
-    #     ls -l "$(dirname "$(cygpath -u "$OPENGL_DLL")")"/{opengl32,libgallium_wgl}.dll
-    #     echo "QT_OPENGL_DLL=$OPENGL_DLL" >> "$GITHUB_ENV"
+    - name: Setup OpenGL
+      if: runner.os == 'Windows'
+      shell: bash -el {0}
+      run: |
+        OPENGL_DLL="$(python -c 'import os.path, sys; print(os.path.join(sys.prefix, "Library", "bin", "opengl32.dll"))')"
+        ls -l "$(dirname "$(cygpath -u "$OPENGL_DLL")")"/{opengl32,libgallium_wgl}.dll
+        echo "QT_OPENGL_DLL=$OPENGL_DLL" >> "$GITHUB_ENV"
