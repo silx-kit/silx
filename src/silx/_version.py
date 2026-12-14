@@ -72,7 +72,7 @@ PRERELEASE_NORMALIZED_NAME = {"dev": "a", "alpha": "a", "beta": "b", "candidate"
 MAJOR = 3
 MINOR = 2
 MICRO = 0
-RELEV = "dev"  # <16
+RELEV = "candidate"  # <16
 SERIAL = 0  # <16
 
 date = __date__
