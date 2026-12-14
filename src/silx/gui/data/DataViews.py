@@ -779,6 +779,7 @@ class _ComplexImageView(DataView):
         widget.getPlot().getColormapAction().setColormapDialog(
             self.defaultColorDialog()
         )
+        ColormapScaleFromCursorShortcut(widget.getPlot())
         widget.getPlot().getIntensityHistogramAction().setVisible(True)
         widget.getPlot().setKeepDataAspectRatio(True)
         widget.getXAxis().setLabel("X")
