@@ -11,6 +11,38 @@ log() {
   echo "$(date '+%Y-%m-%d %H:%M:%S') INFO [create-dmg] $1"
 }
 
+wait_for_disk_unmount() {
+  local target="$1"
+  local target_pattern
+  local disk_still_mounted
+
+  target_pattern=$(printf '%s' "${target}" | sed 's/[.[\*^$()+?{|]/\\&/g')
+
+  for attempt in {1..12}; do
+    if hdiutil detach -force "${target}" >/dev/null 2>&1; then
+      sleep 2
+      if [[ "${target}" == /dev/* ]]; then
+        disk_still_mounted=$(hdiutil info 2>/dev/null |
+          awk '{print $1}' |
+          grep -E "^${target_pattern}(s[0-9]+)?$" || true)
+      else
+        disk_still_mounted=$(hdiutil info 2>/dev/null |
+          grep -E "[[:space:]]${target_pattern}[[:space:]]*$" || true)
+      fi
+      if [[ -z "${disk_still_mounted}" ]]; then
+        return 0
+      fi
+    fi
+
+    log "Disk image ${target} is still busy (attempt ${attempt}/12)."
+    sleep 2
+  done
+
+  log "Unable to detach disk image ${target}."
+  hdiutil info >&2 || true
+  return 1
+}
+
 log "Setting environment variables."
 APP_NAME="silx"
 ROOT="${PWD}"
@@ -59,7 +91,7 @@ log "Sleeping for a few seconds."
 sleep "${SLEEP_INTERVAL}"
 
 log "Detaching the temporary disk image if still attached."
-hdiutil detach -verbose "/Volumes/${APP_NAME}" -force || true
+wait_for_disk_unmount "/Volumes/${APP_NAME}" || true
 
 log "Attaching the temporary disk image in read/write mode."
 MOUNT_OUTPUT=$(hdiutil attach -readwrite -noverify -noautoopen "${TEMPLATE_DMG}" | grep '^/dev/')
@@ -109,16 +141,31 @@ log "Sleeping for a few seconds."
 sleep "${SLEEP_INTERVAL}"
 
 log "Detaching the temporary disk image"
-hdiutil detach "${DEV_NAME}" -force || true
+wait_for_disk_unmount "${DEV_NAME}"
 
 log "Sleeping for a few seconds."
 sleep "${SLEEP_INTERVAL}"
 
 log "Converting the temporary image to a compressed image."
-hdiutil convert "${TEMPLATE_DMG}" \
-       -format UDZO \
-       -imagekey zlib-level=9 \
-       -o "${APP_DMG}"
+rm -f "${APP_DMG}"
+for attempt in {1..6}; do
+  if hdiutil convert "${TEMPLATE_DMG}" \
+         -format UDZO \
+         -imagekey zlib-level=9 \
+         -o "${APP_DMG}"; then
+    break
+  fi
+
+  if (( attempt == 6)); then
+    log "Failed to convert the disk image after ${attempt} attempts."
+    rm -f "${APP_DMG}"
+    exit 1
+  fi
+
+  log "Disk image conversion was busy (attempt ${attempt}/6); retrying."
+  rm -f "${APP_DMG}"
+  sleep 5
+done
 
 log "Cleaning up."
 rm -rf "${TEMPLATE}"
