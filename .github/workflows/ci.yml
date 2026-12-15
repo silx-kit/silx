@@ -93,6 +93,7 @@ jobs:
       - name: Test
         env:
           QT_API: ${{ matrix.QT_API }}
+          PYTEST_QT_API: ${{ matrix.QT_API }}
           SILX_OPENCL: ${{ matrix.with_opencl && 'True' || 'False' }}
           WITH_GL_TEST: ${{ matrix.with_gl_test && 'True' || 'False' }}
           PYTEST_ADDOPTS: ${{ matrix.pytest_addopts }}
@@ -121,6 +122,7 @@ jobs:
             pip install --only-binary :all: -r {project}/ci/oldest/requirements.txt
           CIBW_TEST_ENVIRONMENT: >-
             QT_API=PyQt5
+            PYTEST_QT_API=PyQt5
             SILX_OPENCL=True
             WITH_GL_TEST=True
             OCL_ICD_VENDORS=/opt/intel_opencl_icd/vendors/intel64.icd

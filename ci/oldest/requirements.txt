@@ -56,9 +56,10 @@ PyQt5-Qt5==5.15.2
 PyQt5-sip==12.9.1
 pytest==6.2.5
 pytest-cov==3.0.0
+pytest-httpserver==1.0.4
 pytest-mock==3.6.1
+pytest-qt==4.0.2
 pytest-xvfb==2.0.0
-pytest_httpserver==1.0.4
 python-dateutil==2.8.1
 pytools==2024.1.5
 PyVirtualDisplay==2.2

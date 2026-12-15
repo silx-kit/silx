@@ -96,6 +96,7 @@ test = [
     'imageio[tifffile] >= 2.18.0',  # For dictdump links tests
     'scipy >= 1.10',             # For scipy.datasets.ascent
     'pytest',                    # For testing
+    'pytest-qt',                 # For GUI testing
     'pytest-xvfb',               # For GUI testing
     'pytest-cov',                # For coverage
     'pytest-mock',

@@ -172,19 +172,12 @@ def use_gui(test_options):
 
 
 @pytest.fixture(scope="session")
-def qapp(use_gui, xvfb, request):
+def qapp(qapp, use_gui, xvfb, request):
     _set_qt_binding(request.config.option.qt_binding)
-
-    from silx.gui import qt
-
-    app = qt.QApplication.instance()
-    if app is None:
-        app = qt.QApplication([])
     try:
-        yield app
+        yield qapp
     finally:
-        if app is not None:
-            app.closeAllWindows()
+        qapp.closeAllWindows()
 
 
 @pytest.fixture(scope="session")
