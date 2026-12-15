@@ -116,7 +116,7 @@ jobs:
           SILX_OPENCL: ${{ matrix.with_opencl && 'True' || 'False' }}
           WITH_GL_TEST: ${{ matrix.with_gl_test && 'True' || 'False' }}
         run: |
-          python -c "import silx.test, sys; sys.exit(silx.test.run_tests(modules='silx.gui.plot.test.test_plotwidget_backends', verbosity=3, args=['--qt-binding=${{ matrix.QT_API }}']))"
+          python -c "import silx.test, sys; sys.exit(silx.test.run_tests(verbosity=3, args=['--qt-binding=${{ matrix.QT_API }}']))"
 
   # oldest-dependencies:
   #   name: "Python 3.10 on manylinux x86_64 PyQt5 with oldest dependencies"
