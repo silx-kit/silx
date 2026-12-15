@@ -73,7 +73,7 @@ MAJOR = 3
 MINOR = 2
 MICRO = 0
 RELEV = "candidate"  # <16
-SERIAL = 0  # <16
+SERIAL = 1  # <16
 
 date = __date__
 
