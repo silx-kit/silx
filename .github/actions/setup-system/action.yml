@@ -39,13 +39,20 @@ runs:
         init-shell: none
         cache-environment: true
 
-    - name: Point Qt at Mesa
+    # Copy Mesa DLLs next to python.exe: the application directory is searched
+    # before System32, so this opengl32.dll is loaded instead of the system one.
+    # Requires actions/setup-python to have run before this action.
+    - name: Copy Mesa DLLs next to Python
       if: runner.os == 'Windows'
       shell: pwsh
       run: |
         $bin = Join-Path $env:MAMBA_ROOT_PREFIX "envs\mesa\Library\bin"
+        $pydir = $env:pythonLocation
+        if (-not $pydir) { $pydir = Split-Path -Parent (Get-Command python).Source }
+        if (-not (Test-Path (Join-Path $pydir "python.exe"))) { throw "python.exe not found in $pydir" }
         foreach ($d in "opengl32.dll", "libgallium_wgl.dll", "SPIRV-Tools.dll", "zlib.dll", "zstd.dll") {
-          if (-not (Test-Path (Join-Path $bin $d))) { throw "missing $d in $bin" }
+          $src = Join-Path $bin $d
+          if (-not (Test-Path $src)) { throw "missing $d in $bin" }
+          Copy-Item -Path $src -Destination $pydir -Force
+          Write-Host "Copied $d to $pydir"
         }
-        $bin >> $env:GITHUB_PATH
-        "QT_OPENGL_DLL=$(Join-Path $bin 'opengl32.dll')" >> $env:GITHUB_ENV
