@@ -71,12 +71,49 @@ jobs:
             with_opencl: false
             with_gl_test: true
 
+    defaults:
+      run:
+        # Login shell on Windows to activate the micromamba environment
+        shell: ${{ startsWith(matrix.os, 'windows') && 'bash -el {0}' || 'bash' }}
+
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
+        if: runner.os != 'Windows'
         with:
           python-version: ${{ matrix.python-version }}
           cache: "pip"
+      # On Windows, use conda-forge to get Mesa llvmpipe OpenGL software renderer and Qt
+      - uses: mamba-org/setup-micromamba@v3
+        if: runner.os == 'Windows'
+        with:
+          environment-name: ci
+          create-args: >-
+            python=${{ matrix.python-version }}
+            pip
+            mesa-llvmpipe
+            ${{ matrix.QT_API == 'PyQt5' && 'pyqt' || matrix.QT_API == 'PyQt6' && 'pyqt6' || 'pyside6' }}
+          condarc: |
+            channels:
+              - conda-forge
+          init-shell: bash
+          cache-environment: true
+      # Copy Mesa DLLs next to python.exe: the application directory is searched
+      # before System32, so this opengl32.dll is loaded instead of the system one.
+      # Other dependencies are found in Library\bin.
+      # - name: Copy Mesa DLLs next to Python
+      #   if: runner.os == 'Windows'
+      #   shell: pwsh
+      #   run: |
+      #     $pydir = Join-Path $env:MAMBA_ROOT_PREFIX "envs\ci"
+      #     if (-not (Test-Path (Join-Path $pydir "python.exe"))) { throw "python.exe not found in $pydir" }
+      #     $bin = Join-Path $pydir "Library\bin"
+      #     foreach ($d in "opengl32.dll", "libgallium_wgl.dll") {
+      #       $src = Join-Path $bin $d
+      #       if (-not (Test-Path $src)) { throw "missing $d in $bin" }
+      #       Copy-Item -Path $src -Destination $pydir -Force
+      #       Write-Host "Copied $d to $pydir"
+      #     }
       - uses: ./.github/actions/setup-system
       - name: Install build dependencies
         run: |
@@ -92,8 +129,13 @@ jobs:
       - name: Install
         run: |
           pip install -r ci/requirements-pinned.txt
-          pip install --pre "${{ matrix.QT_API }}"
-          pip install --pre "$(ls dist/silx*.whl)[full,test]"
+          if [ "${{ runner.os }}" == "Windows" ]; then
+            # Qt binding installed from conda-forge
+            pip install --pre "$(ls dist/silx*.whl)[full_no_qt,test]"
+          else
+            pip install --pre "${{ matrix.QT_API }}"
+            pip install --pre "$(ls dist/silx*.whl)[full,test]"
+          fi
           if [ -n "${{ matrix.numpy_version }}" ]; then
             pip uninstall -y h5pyd;
             pip install "${{ matrix.numpy_version }}";

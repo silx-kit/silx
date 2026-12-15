@@ -25,34 +25,3 @@ runs:
         wget -nv http://www.silx.org/pub/OpenCL/intel_opencl_icd-6.4.0.38.tar.gz -O - | tar -xzvf -
         echo $(pwd)/intel_opencl_icd/icd/libintelocl.so > intel_opencl_icd/vendors/intel64.icd
         echo "OCL_ICD_VENDORS=$(pwd)/intel_opencl_icd/vendors/intel64.icd" >> "$GITHUB_ENV"
-
-    - name: Install Mesa
-      uses: mamba-org/setup-micromamba@v3
-      if: runner.os == 'Windows'
-      with:
-        environment-name: mesa
-        # mesalib: Mesa llvmpipe OpenGL software renderer for Windows
-        create-args: mesa-llvmpipe
-        condarc: |
-          channels:
-            - conda-forge
-        init-shell: none
-        cache-environment: true
-
-    # Copy Mesa DLLs next to python.exe: the application directory is searched
-    # before System32, so this opengl32.dll is loaded instead of the system one.
-    # Requires actions/setup-python to have run before this action.
-    - name: Copy Mesa DLLs next to Python
-      if: runner.os == 'Windows'
-      shell: pwsh
-      run: |
-        $bin = Join-Path $env:MAMBA_ROOT_PREFIX "envs\mesa\Library\bin"
-        $pydir = $env:pythonLocation
-        if (-not $pydir) { $pydir = Split-Path -Parent (Get-Command python).Source }
-        if (-not (Test-Path (Join-Path $pydir "python.exe"))) { throw "python.exe not found in $pydir" }
-        foreach ($d in "opengl32.dll", "libgallium_wgl.dll", "SPIRV-Tools.dll", "zlib.dll", "zstd.dll") {
-          $src = Join-Path $bin $d
-          if (-not (Test-Path $src)) { throw "missing $d in $bin" }
-          Copy-Item -Path $src -Destination $pydir -Force
-          Write-Host "Copied $d to $pydir"
-        }
