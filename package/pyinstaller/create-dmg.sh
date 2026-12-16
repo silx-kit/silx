@@ -91,7 +91,7 @@ log "Sleeping for a few seconds."
 sleep "${SLEEP_INTERVAL}"
 
 log "Detaching the temporary disk image if still attached."
-wait_for_disk_unmount "/Volumes/${APP_NAME}" || true
+hdiutil detach -verbose "/Volumes/${APP_NAME}" -force || true
 
 log "Attaching the temporary disk image in read/write mode."
 MOUNT_OUTPUT=$(hdiutil attach -readwrite -noverify -noautoopen "${TEMPLATE_DMG}" | grep '^/dev/')
@@ -147,25 +147,10 @@ log "Sleeping for a few seconds."
 sleep "${SLEEP_INTERVAL}"
 
 log "Converting the temporary image to a compressed image."
-rm -f "${APP_DMG}"
-for attempt in {1..6}; do
-  if hdiutil convert "${TEMPLATE_DMG}" \
-         -format UDZO \
-         -imagekey zlib-level=9 \
-         -o "${APP_DMG}"; then
-    break
-  fi
-
-  if (( attempt == 6)); then
-    log "Failed to convert the disk image after ${attempt} attempts."
-    rm -f "${APP_DMG}"
-    exit 1
-  fi
-
-  log "Disk image conversion was busy (attempt ${attempt}/6); retrying."
-  rm -f "${APP_DMG}"
-  sleep 5
-done
+hdiutil convert "${TEMPLATE_DMG}" \
+       -format UDZO \
+       -imagekey zlib-level=9 \
+       -o "${APP_DMG}"
 
 log "Cleaning up."
 rm -rf "${TEMPLATE}"
