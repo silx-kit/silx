@@ -284,7 +284,8 @@ class ImageStack(qt.QMainWindow):
         url = sender.url.path()
         if url in self._urlIndexes:
             self._urlData[url] = sender.data
-            if self.getCurrentUrl().path() == url:
+            current_url = self.getCurrentUrl()
+            if current_url is not None and current_url.path() == url:
                 self._waitingOverlay.setVisible(False)
                 self._plot.addImage(self._urlData[url], resetzoom=self._autoResetZoom)
             if sender in self._loadingThreads:
@@ -531,9 +532,11 @@ class ImageStack(qt.QMainWindow):
             url = None
         elif isinstance(url, str):
             url = DataUrl(path=url)
-        if url is not None and url != self._current_url:
+
+        if url != self._current_url:
             self._current_url = url
-            self.sigCurrentUrlChanged.emit(url.path())
+            if url is not None:
+                self.sigCurrentUrlChanged.emit(url.path())
 
         with blockSignals(self._urlsTable):
             with blockSignals(self._slider):
@@ -541,6 +544,7 @@ class ImageStack(qt.QMainWindow):
                 if url is not None:
                     self._slider.setUrlIndex(self._urlIndexes[url.path()])
                 if self._current_url is None:
+                    self._waitingOverlay.setVisible(False)
                     self._plot.clear()
                 else:
                     if self._current_url.path() in self._urlData:
