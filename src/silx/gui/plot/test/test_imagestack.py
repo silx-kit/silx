@@ -214,6 +214,17 @@ class TestImageStack(TestCaseQt):
         # make sure if all urls are removed nothing is plot anymore
         assert self.widget.getPlotWidget().getActiveImage() is None
 
+    def testRemoveCurrentUrl(self):
+        """Test that removing the current url selects the next one"""
+        urls = list(self.urls.values())
+        self.widget.show()
+        self.widget.setUrls(urls)
+        self._waitUntilUrlLoaded()
+        self.widget.setCurrentUrl(urls[4])
+
+        self.widget.removeUrl(urls[4].path())
+        assert self.widget.getCurrentUrl() == urls[5]
+
     def _waitUntilUrlLoaded(self):
         """Wait until all image urls are loaded"""
         try:
