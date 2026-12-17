@@ -203,7 +203,7 @@ class TestImageStack(TestCaseQt):
             assert type(removed_url) is type(tuple(self.widget._urls.values())[0])
             assert removed_url.path() not in existing_urls_as_str
         # make sure we have some data plot
-        self.widget.getPlotWidget().getActiveImage() is not None
+        assert self.widget.getPlotWidget().getActiveImage() is not None
 
         # test removing remaining urls
         urlsTable.selectAll()
@@ -212,13 +212,13 @@ class TestImageStack(TestCaseQt):
         assert len(self.widget._urls) == 0
         assert ll_slider.maximum() - ll_slider.minimum() == 0
         # make sure if all urls are removed nothing is plot anymore
-        self.widget.getPlotWidget().getActiveImage() is None
+        assert self.widget.getPlotWidget().getActiveImage() is None
 
     def _waitUntilUrlLoaded(self):
         """Wait until all image urls are loaded"""
         try:
             self.waitAsLongAs(
-                lambda: len(self.widget._loadingThreads) > 0, msecs=0.2, nretries=10
+                lambda: len(self.widget._loadingThreads) > 0, msecs=200, nretries=10
             )
         except RuntimeError:
             remaining_urls = [
