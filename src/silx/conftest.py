@@ -171,13 +171,13 @@ def use_gui(test_options):
         pytest.skip(test_options.WITH_QT_TEST_REASON, allow_module_level=True)
 
 
-@pytest.fixture(scope="session")
-def qapp(qapp, use_gui, xvfb, request):
-    _set_qt_binding(request.config.option.qt_binding)
-    try:
-        yield qapp
-    finally:
-        qapp.closeAllWindows()
+# @pytest.fixture(scope="session")
+# def qapp(qapp, use_gui, xvfb, request):
+#     _set_qt_binding(request.config.option.qt_binding)
+#     try:
+#         yield qapp
+#     finally:
+#         qapp.closeAllWindows()
 
 
 @pytest.fixture(scope="session")

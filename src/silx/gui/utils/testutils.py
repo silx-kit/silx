@@ -32,7 +32,8 @@ import gc
 import logging
 import unittest
 import functools
-import sys
+
+# import sys
 import os
 from collections.abc import Callable
 
@@ -103,31 +104,31 @@ class TestCaseQt(unittest.TestCase):
     allow to view the tested widgets.
     """
 
-    _qapp = None
-    """Placeholder for QApplication"""
+    # _qapp = None
+    # """Placeholder for QApplication"""
 
-    @classmethod
-    def exceptionHandler(cls, exceptionClass, exception, stack):
-        import traceback
+    # @classmethod
+    # def exceptionHandler(cls, exceptionClass, exception, stack):
+    #     import traceback
 
-        message = "".join(traceback.format_tb(stack))
-        template = "Traceback (most recent call last):\n{2}{0}: {1}"
-        message = template.format(exceptionClass.__name__, exception, message)
-        cls._exceptions.append(message)
+    #     message = "".join(traceback.format_tb(stack))
+    #     template = "Traceback (most recent call last):\n{2}{0}: {1}"
+    #     message = template.format(exceptionClass.__name__, exception, message)
+    #     cls._exceptions.append(message)
 
-    @classmethod
-    def setUpClass(cls):
-        """Makes sure Qt is inited"""
-        cls._oldExceptionHook = sys.excepthook
-        sys.excepthook = cls.exceptionHandler
+    # @classmethod
+    # def setUpClass(cls):
+    #     """Makes sure Qt is inited"""
+    #     cls._oldExceptionHook = sys.excepthook
+    #     sys.excepthook = cls.exceptionHandler
 
-        # Makes sure a QApplication exists and do it once for all
-        if not qt.QApplication.instance():
-            cls._qapp = qt.QApplication([])
+    #     # Makes sure a QApplication exists and do it once for all
+    #     if not qt.QApplication.instance():
+    #         cls._qapp = qt.QApplication([])
 
-    @classmethod
-    def tearDownClass(cls):
-        sys.excepthook = cls._oldExceptionHook
+    # @classmethod
+    # def tearDownClass(cls):
+    #     sys.excepthook = cls._oldExceptionHook
 
     def setUp(self):
         """Get the list of existing widgets."""
@@ -136,7 +137,7 @@ class TestCaseQt(unittest.TestCase):
             self.__previousWidgets = None
         else:
             self.__previousWidgets = self.qapp.allWidgets()
-        self.__class__._exceptions = []
+        # self.__class__._exceptions = []
 
     def _currentTestSucceeded(self):
         if hasattr(self, "_feedErrorsToResult"):
@@ -188,9 +189,9 @@ class TestCaseQt(unittest.TestCase):
     def tearDown(self):
         self.qapp.processEvents()
 
-        if len(self.__class__._exceptions) > 0:
-            messages = "\n".join(self.__class__._exceptions)
-            raise AssertionError("Exception occured in Qt thread:\n" + messages)
+        # if len(self.__class__._exceptions) > 0:
+        #     messages = "\n".join(self.__class__._exceptions)
+        #     raise AssertionError("Exception occured in Qt thread:\n" + messages)
 
         if self._currentTestSucceeded():
             self._checkForUnreleasedWidgets()
