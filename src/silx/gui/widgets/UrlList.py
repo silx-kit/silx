@@ -89,11 +89,10 @@ class UrlList(qt.QListWidget):
         self.addItems([url.path() for url in urls])
 
     def removeUrl(self, url: str):
-        """Remove given URL from the list"""
+        """Remove first occurence of given URL from the list"""
         sel_items = self.findItems(url, qt.Qt.MatchExactly)
         if len(sel_items) > 0:
-            assert len(sel_items) == 0, "at most one item expected"
-            self.removeItemWidget(sel_items[0])
+            self.takeItem(self.row(sel_items[0]))
 
     def _notifyCurrentUrlChanged(self, current, previous):
         if current is None:

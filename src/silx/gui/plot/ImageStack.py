@@ -398,8 +398,8 @@ class ImageStack(qt.QMainWindow):
         if not isinstance(url, str):
             raise TypeError("url is expected to be the str representation of the url")
 
-        # try to get reset the url displayed
         current_url = self.getCurrentUrl()
+        current_index = self.getCurrentUrlIndex()
         with blockSignals(self._urlsTable):
             self._urlsTable.removeUrl(url)
         # update urls
@@ -414,8 +414,14 @@ class ImageStack(qt.QMainWindow):
         self._urlIndexes = urlsToIndex
         self._resetSlider()
 
-        if current_url != url:
+        if current_url is None or current_url.path() != url:
+            # Refresh widgets as indices might have changed
             self.setCurrentUrl(current_url)
+        elif len(self._urls) == 0:
+            self.setCurrentUrl(None)
+        else:
+            # Current URL was removed: select the one taking its place
+            self.setCurrentUrl(self._urls[min(current_index, len(self._urls) - 1)])
 
     def getUrls(self) -> tuple:
         """
