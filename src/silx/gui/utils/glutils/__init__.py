@@ -79,7 +79,7 @@ def _runtimeOpenGLCheck(
         [os.path.abspath(p) if os.path.isdir(p) else p for p in sys.path]
     )
 
-    cmd = [sys.executable, "-s", "-S", __file__, major, minor]
+    cmd = [sys.executable, "-s", __file__, major, minor]
     if shareOpenGLContexts:
         cmd.append("--shareOpenGLContexts")
 
