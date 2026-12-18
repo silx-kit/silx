@@ -1,6 +1,12 @@
 Release Notes
 =============
 
+Unreleased
+----------
+
+* `silx.gui.utils.glutils.isOpenGLAvailable`: Fixed when running with silx installed in development mode (`PR #4921 <https://github.com/silx-kit/silx/pull/4921>`_).
+* `silx.gui.plot.PlotWidget`: Fixed OpenGL display over ssh with PyQt5 (`PR #4921 <https://github.com/silx-kit/silx/pull/4921>`_).
+
 3.2.0rc1: 2026/12/15
 --------------------
 

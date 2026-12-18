@@ -136,7 +136,8 @@ else:
                 format_.setDepthBufferSize(depthBufferSize)
                 format_.setStencilBufferSize(stencilBufferSize)
                 format_.setVersion(*self.__requestedOpenGLVersion)
-                format_.setSwapBehavior(qt.QSurfaceFormat.DoubleBuffer)
+                defaultFormat = qt.QSurfaceFormat.defaultFormat()
+                format_.setSwapBehavior(defaultFormat.swapBehavior())
                 self.setFormat(format_)
 
         def getDevicePixelRatio(self):
